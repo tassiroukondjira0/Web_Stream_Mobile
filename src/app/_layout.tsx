@@ -129,6 +129,12 @@ export default function RootLayout() {
 
             {/* Non-tab screens */}
             <Stack.Screen name="assistant" />
+            <Stack.Screen name="aide" />
+            <Stack.Screen name="contact" />
+            <Stack.Screen name="nouveautes" />
+            <Stack.Screen name="conditions" />
+            <Stack.Screen name="confidentialite" />
+            <Stack.Screen name="mentions-legales" />
             <Stack.Screen name="explore" />
             <Stack.Screen name="media/[id]" />
             <Stack.Screen

@@ -78,6 +78,12 @@ const APP_FOOTER_ROUTES: Record<string, string> = {
   '/series': '/series',
   '/animes': '/animes',
   '/premium': '/premium',
+  '/nouveautes': '/nouveautes',
+  '/aide': '/aide',
+  '/contact': '/contact',
+  '/mentions-legales': '/mentions-legales',
+  '/confidentialite': '/confidentialite',
+  '/conditions': '/conditions',
 };
 
 const FOOTER_ACTIONS = [

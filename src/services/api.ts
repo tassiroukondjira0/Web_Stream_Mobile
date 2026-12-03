@@ -295,6 +295,11 @@ export const Api = {
     return data.items ?? [];
   },
 
+  async getLatestCatalogItems(limit: number = 48): Promise<MediaItem[]> {
+    const data = await request<{ items: MediaItem[] }>(`/api/catalog/latest?limit=${limit}`);
+    return data.items ?? [];
+  },
+
   // Recherche — retourne SearchResultItem[] (format legacy, utilisé par le site web)
   async search(query: string, limit: number = 20): Promise<{ results: SearchResultItem[] }> {
     const encoded = encodeURIComponent(query);
@@ -649,6 +654,18 @@ export const Api = {
     return request<{ reply: string }>('/api/chat', {
       method: 'POST',
       body: JSON.stringify({ message, history }),
+    });
+  },
+
+  async submitContactMessage(input: {
+    name: string;
+    email: string;
+    subject: string;
+    message: string;
+  }): Promise<{ success: boolean }> {
+    return request<{ success: boolean }>('/api/contact', {
+      method: 'POST',
+      body: JSON.stringify(input),
     });
   },
 
