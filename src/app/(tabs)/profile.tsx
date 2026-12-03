@@ -1,9 +1,12 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Alert,
+  Linking,
+  Share,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -12,29 +15,101 @@ import { Image } from 'expo-image';
 import { nativeApplicationVersion } from 'expo-application';
 import { useRouter } from 'expo-router';
 import {
+  ArrowUpRight,
   Bell,
   Clock,
+  Headphones,
   Heart,
   LogOut,
   LogIn,
+  Mail,
+  Share2,
+  Sparkles,
+  Users,
   UserPlus,
   User as UserIcon,
   Lock,
   Trash2,
   ChevronRight,
-  Sparkles,
   Info,
   ShieldCheck,
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { Api } from '@/services/api';
 import { colors } from '@/theme/theme';
+
+const SITE_URL = 'https://www.cinemax-stream.site';
+
+const FOOTER_LINK_GROUPS = [
+  {
+    title: 'Explorer',
+    links: [
+      { label: 'Films en streaming', path: '/films' },
+      { label: 'Séries & Documentaires', path: '/series' },
+      { label: 'Animes', path: '/animes' },
+      { label: 'Dernières sorties', path: '/nouveautes' },
+    ],
+  },
+  {
+    title: 'Assistance',
+    links: [
+      { label: 'Offre Premium', path: '/premium' },
+      { label: 'Questions fréquentes', path: '/aide' },
+      { label: 'Nous contacter', path: '/contact' },
+    ],
+  },
+  {
+    title: 'Informations',
+    links: [
+      { label: 'Mentions légales', path: '/mentions-legales' },
+      { label: 'Politique de confidentialité', path: '/confidentialite' },
+      { label: "Conditions d'utilisation", path: '/conditions' },
+      { label: 'Assistant IA', path: '/assistant' },
+      { label: 'Support & Contact', path: '/contact' },
+    ],
+  },
+];
+
+const APP_FOOTER_ROUTES: Record<string, string> = {
+  '/': '/',
+  '/assistant': '/assistant',
+  '/films': '/films',
+  '/series': '/series',
+  '/animes': '/animes',
+  '/premium': '/premium',
+};
+
+const FOOTER_ACTIONS = [
+  {
+    title: 'Centre de support',
+    description: 'Une difficulté ? Notre équipe est là.',
+    path: '/aide',
+    icon: Headphones,
+  },
+  {
+    title: 'Nous contacter',
+    description: 'Questions et propositions.',
+    path: '/contact',
+    icon: Mail,
+  },
+  {
+    title: "Rejoindre l'aventure",
+    description: "Découvrez l'offre Premium.",
+    path: '/premium',
+    icon: Users,
+  },
+];
 
 export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, isAuthenticated, logout } = useAuth();
   const { unreadCount } = useNotifications();
+  const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterConsent, setNewsletterConsent] = useState(false);
+  const [newsletterLoading, setNewsletterLoading] = useState(false);
 
   const handleLogout = async () => {
     await logout();
@@ -58,6 +133,52 @@ export default function ProfileScreen() {
         },
       },
     ]);
+  };
+
+  const handleNewsletterSubscribe = async () => {
+    if (!newsletterEmail.trim()) {
+      Alert.alert('Adresse e-mail requise', 'Saisissez votre adresse e-mail pour vous inscrire.');
+      return;
+    }
+    if (!newsletterConsent) {
+      Alert.alert('Consentement requis', 'Veuillez accepter de recevoir les actualités par e-mail.');
+      return;
+    }
+    setNewsletterLoading(true);
+    try {
+      const result = await Api.subscribeNewsletter(newsletterEmail.trim(), true);
+      Alert.alert('Inscription confirmée', result.message);
+      setNewsletterEmail('');
+      setNewsletterConsent(false);
+    } catch (e: any) {
+      Alert.alert('Erreur', e?.message || 'Impossible de vous inscrire à la newsletter.');
+    } finally {
+      setNewsletterLoading(false);
+    }
+  };
+
+  const handleShareApplication = async () => {
+    try {
+      await Share.share({
+        message: `Découvrez CinéMax — votre application de streaming de films, séries et animés ! Visitez-nous : ${SITE_URL}`,
+      });
+    } catch {
+      Alert.alert('Erreur', 'Impossible de partager le lien.');
+    }
+  };
+
+  const handleFooterNavigation = async (path: string) => {
+    const appRoute = APP_FOOTER_ROUTES[path];
+    if (appRoute) {
+      router.push(appRoute as any);
+      return;
+    }
+
+    try {
+      await Linking.openURL(`${SITE_URL}${path}`);
+    } catch {
+      Alert.alert('Lien indisponible', 'Impossible d’ouvrir cette page pour le moment.');
+    }
   };
 
   return (
@@ -224,6 +345,134 @@ export default function ProfileScreen() {
             </View>
           </>
         )}
+
+        <View style={styles.newsletterCard}>
+          <View style={styles.newsletterTitleRow}>
+            <Mail color={colors.primary} size={20} />
+            <Text style={styles.newsletterTitle}>Newsletter</Text>
+          </View>
+          <Text style={styles.newsletterDescription}>
+            Recevez les nouveautés du site et de l’application, les tendances et les dernières sorties de films, séries et animés.
+          </Text>
+          <TextInput
+            style={styles.newsletterInput}
+            value={newsletterEmail}
+            onChangeText={setNewsletterEmail}
+            placeholder={user?.email || 'votre-email@exemple.com'}
+            placeholderTextColor={colors.textTertiary}
+            keyboardType="email-address"
+            autoCapitalize="none"
+            autoCorrect={false}
+          />
+          <TouchableOpacity
+            style={styles.newsletterConsent}
+            onPress={() => setNewsletterConsent((value) => !value)}
+            activeOpacity={0.75}
+          >
+            <View style={[styles.consentCheckbox, newsletterConsent && styles.consentCheckboxActive]}>
+              {newsletterConsent && <Text style={styles.consentCheck}>✓</Text>}
+            </View>
+            <Text style={styles.consentText}>J’accepte de recevoir les actualités et nouveautés par e-mail.</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[styles.newsletterButton, newsletterLoading && styles.newsletterButtonDisabled]}
+            onPress={handleNewsletterSubscribe}
+            disabled={newsletterLoading}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.newsletterButtonText}>
+              {newsletterLoading ? 'Inscription…' : 'M’inscrire'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+
+        <View style={styles.siteFooter}>
+          <View style={styles.footerHero}>
+            <View style={styles.footerEyebrow}>
+              <View style={styles.footerStatusDot} />
+              <Text style={styles.footerEyebrowText}>Votre espace cinéma</Text>
+            </View>
+            <Text style={styles.footerHeroTitle}>
+              Vos histoires.{'\n'}<Text style={styles.footerHeroAccent}>Votre univers.</Text>
+            </Text>
+            <Text style={styles.footerHeroDescription}>Des histoires qui méritent de veiller tard.</Text>
+          </View>
+
+          <TouchableOpacity
+            style={styles.footerShareCard}
+            onPress={handleShareApplication}
+            activeOpacity={0.8}
+            accessibilityRole="button"
+          >
+            <View style={styles.footerShareIcon}>
+              <Share2 color={colors.textPrimary} size={22} />
+            </View>
+            <View style={styles.footerActionCopy}>
+              <Text style={styles.footerActionTitle}>Partager l’application</Text>
+              <Text style={styles.footerActionDescription}>Faites découvrir l’expérience CinéMax.</Text>
+            </View>
+            <ArrowUpRight color={colors.textTertiary} size={20} />
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.footerBrand}
+            onPress={() => handleFooterNavigation('/')}
+            activeOpacity={0.7}
+            accessibilityRole="link"
+          >
+            <Text style={styles.footerBrandName}>CinéMax</Text>
+            <Text style={styles.footerBrandDescription}>Un univers d’histoires à découvrir.</Text>
+          </TouchableOpacity>
+
+          <View style={styles.footerLinks}>
+            {FOOTER_LINK_GROUPS.map((group) => (
+              <View key={group.title} style={styles.footerLinkGroup}>
+                <Text style={styles.footerLinkHeading}>{group.title}</Text>
+                {group.links.map((link) => (
+                  <TouchableOpacity
+                    key={`${group.title}-${link.label}`}
+                    style={styles.footerLink}
+                    onPress={() => handleFooterNavigation(link.path)}
+                    activeOpacity={0.7}
+                    accessibilityRole="link"
+                  >
+                    <Text style={styles.footerLinkText}>{link.label}</Text>
+                    <ChevronRight color={colors.textTertiary} size={15} />
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ))}
+          </View>
+
+          <View style={styles.footerActions}>
+            {FOOTER_ACTIONS.filter((action) => !isAdmin || action.title !== 'Centre de support').map((action) => {
+              const ActionIcon = action.icon;
+              return (
+                <TouchableOpacity
+                  key={action.title}
+                  style={styles.footerActionCard}
+                  onPress={() => handleFooterNavigation(action.path)}
+                  activeOpacity={0.8}
+                  accessibilityRole="link"
+                >
+                  <View style={styles.footerActionIcon}>
+                    <ActionIcon color={colors.textSecondary} size={20} />
+                  </View>
+                  <View style={styles.footerActionCopy}>
+                    <Text style={styles.footerActionTitle}>{action.title}</Text>
+                    <Text style={styles.footerActionDescription}>{action.description}</Text>
+                  </View>
+                  <ArrowUpRight color={colors.textTertiary} size={17} />
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+
+          <View style={styles.footerCopyright}>
+            <Text style={styles.footerCopyrightText}>© 2026 CinéMax</Text>
+            <Text style={styles.footerCopyrightText}>Tous droits réservés.</Text>
+          </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -419,5 +668,241 @@ const styles = StyleSheet.create({
   versionText: {
     color: colors.textTertiary,
     fontSize: 12,
+  },
+  newsletterCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 16,
+    marginHorizontal: 16,
+    marginTop: 20,
+  },
+  newsletterTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  newsletterTitle: {
+    color: colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  newsletterDescription: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 8,
+    marginBottom: 12,
+  },
+  newsletterInput: {
+    color: colors.textPrimary,
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    borderWidth: 1,
+    borderRadius: 9,
+    paddingHorizontal: 12,
+    paddingVertical: 11,
+    fontSize: 14,
+  },
+  newsletterConsent: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 9,
+    marginTop: 12,
+  },
+  consentCheckbox: {
+    width: 20,
+    height: 20,
+    borderWidth: 1,
+    borderColor: colors.textTertiary,
+    borderRadius: 5,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  consentCheckboxActive: {
+    backgroundColor: colors.primary,
+    borderColor: colors.primary,
+  },
+  consentCheck: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '700',
+    lineHeight: 17,
+  },
+  consentText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    lineHeight: 18,
+    flex: 1,
+  },
+  newsletterButton: {
+    alignItems: 'center',
+    backgroundColor: colors.primary,
+    borderRadius: 9,
+    paddingVertical: 12,
+    marginTop: 14,
+  },
+  newsletterButtonDisabled: {
+    opacity: 0.6,
+  },
+  newsletterButtonText: {
+    color: colors.primaryForeground,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  siteFooter: {
+    marginTop: 32,
+    paddingTop: 24,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    paddingHorizontal: 16,
+  },
+  footerHero: {
+    marginBottom: 18,
+  },
+  footerEyebrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  footerStatusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.success,
+  },
+  footerEyebrowText: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+  },
+  footerHeroTitle: {
+    color: colors.textPrimary,
+    fontSize: 26,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+    lineHeight: 32,
+    marginTop: 10,
+  },
+  footerHeroAccent: {
+    color: colors.primaryLight,
+  },
+  footerHeroDescription: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    marginTop: 6,
+  },
+  footerShareCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 24,
+  },
+  footerShareIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerBrand: {
+    marginBottom: 20,
+  },
+  footerBrandName: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: '800',
+  },
+  footerBrandDescription: {
+    color: colors.textTertiary,
+    fontSize: 12,
+    marginTop: 4,
+  },
+  footerLinks: {
+    gap: 20,
+  },
+  footerLinkGroup: {
+    gap: 2,
+  },
+  footerLinkHeading: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '700',
+    letterSpacing: 1,
+    marginBottom: 6,
+    textTransform: 'uppercase',
+  },
+  footerLink: {
+    minHeight: 38,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  footerLinkText: {
+    color: colors.textSecondary,
+    flex: 1,
+    fontSize: 13,
+    paddingVertical: 8,
+  },
+  footerActions: {
+    gap: 10,
+    marginTop: 24,
+  },
+  footerActionCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+  },
+  footerActionIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.muted,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  footerActionCopy: {
+    flex: 1,
+    gap: 3,
+  },
+  footerActionTitle: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  footerActionDescription: {
+    color: colors.textTertiary,
+    fontSize: 11,
+    lineHeight: 16,
+  },
+  footerCopyright: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    marginTop: 24,
+    paddingTop: 16,
+    paddingBottom: 8,
+  },
+  footerCopyrightText: {
+    color: colors.textTertiary,
+    fontSize: 10,
   },
 });

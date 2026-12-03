@@ -13,7 +13,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { WebView } from 'react-native-webview';
 import { ArrowLeft, BookOpen, Check, RefreshCw, Server, Volume2 } from 'lucide-react-native';
 import { Api, getBaseApiUrl, resolveApiUrl } from '@/services/api';
-import { cleanTitle } from '@/services/media.utils';
+import { cleanTitle, mergeMediaSources, normalizeMediaIndex } from '@/services/media.utils';
 import { MediaSourceItem } from '@/types/media';
 
 const CHROME_USER_AGENT =
@@ -44,13 +44,14 @@ export default function PlayerScreen() {
 
   const [selectedLang, setSelectedLang] = useState('VF');
   const [selectedHost, setSelectedHost] = useState('');
-  const [selectedSeason, setSelectedSeason] = useState(1);
-  const [selectedEpisode, setSelectedEpisode] = useState(1);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null);
 
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [reloadCount, setReloadCount] = useState(0);
+  const [showWebFallback, setShowWebFallback] = useState(false);
   const [synopsis, setSynopsis] = useState<string | null>(null);
 
   const mediaType = (params.type || 'movie').toLowerCase();
@@ -64,6 +65,12 @@ export default function PlayerScreen() {
       provider === 'TMDB'
           ? params.tmdbId || params.externalId || params.id
           : params.externalId || params.id;
+
+  const fallbackPageUrl = useMemo(() => {
+    const path = params.webPath?.trim();
+    if (!path || !path.startsWith('/') || path.startsWith('//') || path.includes('\\')) return null;
+    return resolveApiUrl(path);
+  }, [params.webPath]);
 
   const isDirect = activeUrl
       ? /\.(m3u8|mp4|webm)($|\?)/i.test(activeUrl)
@@ -101,8 +108,8 @@ export default function PlayerScreen() {
             host: 'direct',
             label: 'Direct',
             lang: 'VF',
-            season: 1,
-            episode: 1,
+            season: null,
+            episode: null,
             url: streamUrl,
           },
         ],
@@ -120,6 +127,8 @@ export default function PlayerScreen() {
       };
     }
 
+    let sourceError: unknown;
+    let resolved: MediaSourceItem[] = [];
     try {
       const apiType = mediaType === 'anime' ? 'anime' : mediaType === 'series' ? 'series' : 'movie';
       const res = await Api.getMediaSources(
@@ -129,79 +138,98 @@ export default function PlayerScreen() {
           params.title || ''
       );
 
-      if (res && Array.isArray(res.sources) && res.sources.length > 0) {
-        const resolved = res.sources
-            .filter((source: MediaSourceItem) => {
-              return (
-                  typeof source.url === 'string' &&
-                  source.url.trim().length > 0
-              );
-            })
-            .map((source: MediaSourceItem) => ({
+      resolved = (res?.sources ?? [])
+          .filter((source) => typeof source.url === 'string' && source.url.trim().length > 0)
+          .map((source) => ({
+            ...source,
+            url: resolveApiUrl(source.url),
+            season: normalizeMediaIndex(source.season),
+            episode: normalizeMediaIndex(source.episode),
+          }));
+    } catch (apiError) {
+      sourceError = apiError;
+    }
+
+    const playbackId = provider === 'TMDB' ? params.tmdbId || params.externalId || targetId : null;
+    if (isSeries && playbackId && /^\d{1,10}$/.test(playbackId)) {
+      try {
+        const playback = await Api.getMediaPlayback({
+          tmdbId: playbackId,
+          type: 'tv',
+          title: params.title || '',
+        });
+        const playbackSources = (playback.sources ?? [])
+            .filter((source) => typeof source.url === 'string' && source.url.trim().length > 0)
+            .map((source) => ({
               ...source,
               url: resolveApiUrl(source.url),
-              season: Number(source.season) || 1,
-              episode: Number(source.episode) || 1,
+              season: normalizeMediaIndex(source.season),
+              episode: normalizeMediaIndex(source.episode),
             }));
-
-        if (resolved.length > 0) {
-          return {
-            sources: resolved,
-            activeUrl: resolved[0].url,
-            error: null,
-          };
-        }
+        resolved = mergeMediaSources(resolved, playbackSources);
+      } catch {
+        // Les sources directes restent utilisables si les métadonnées de playback sont indisponibles.
       }
+    }
 
+    if (resolved.length > 0) {
+      const initialSource = isSeries
+          ? resolved.find((source) => source.season !== null && source.episode !== null) ?? resolved[0]
+          : resolved[0];
       return {
-        sources: [],
-        activeUrl: null,
-        error:
-            'Aucune source vidéo valide n’a été fournie par le serveur. Réessaie plus tard.',
-      };
-    } catch (apiError) {
-      console.warn(
-          'Erreur de récupération des sources vidéo :',
-          apiError
-      );
-
-      return {
-        sources: [],
-        activeUrl: null,
-        error:
-            'Impossible de récupérer les sources vidéo. Vérifie ta connexion puis réessaie.',
+        sources: resolved,
+        activeUrl: initialSource.url,
+        error: null,
       };
     }
+
+    console.warn('Erreur de récupération des sources vidéo :', sourceError);
+    return {
+      sources: [],
+      activeUrl: null,
+      error: sourceError instanceof Error
+          ? sourceError.message
+          : 'Aucune source vidéo valide n’a été fournie par le serveur. Réessaie plus tard.',
+    };
   }, [
     params.streamUrl,
     params.provider,
     params.title,
+    params.tmdbId,
+    params.externalId,
     mediaType,
+    isSeries,
+    provider,
     targetId,
   ]);
 
   // Application des sources récupérées
   const applySources = useCallback((result: ResolvedSources) => {
     setSources(result.sources);
-    setError(result.error);
+    const useWebFallback = result.sources.length === 0 && fallbackPageUrl !== null;
+    setShowWebFallback(useWebFallback);
+    setError(useWebFallback ? null : result.error);
     setActiveUrl(result.activeUrl);
 
-    const first = result.sources[0];
+    const first = isSeries
+        ? result.sources.find((source) => source.season !== null && source.episode !== null) ?? result.sources[0]
+        : result.sources[0];
 
     if (first) {
       setSelectedLang(first.lang || 'VF');
       setSelectedHost(first.host);
-      setSelectedSeason(first.season || 1);
-      setSelectedEpisode(first.episode || 1);
+      setSelectedSeason(first.season);
+      setSelectedEpisode(first.episode);
     }
 
     setLoading(false);
-  }, []);
+  }, [fallbackPageUrl, isSeries]);
 
   // Rechargement
   const reload = useCallback(() => {
     setLoading(true);
     setError(null);
+    setShowWebFallback(false);
 
     setReloadCount((count) => count + 1);
 
@@ -272,37 +300,40 @@ export default function PlayerScreen() {
   const seasons = useMemo(() => {
     return Array.from(
         new Set(
-            langSources.map((source) => Number(source.season) || 1)
+            langSources
+                .map((source) => source.season)
+                .filter((season): season is number => season !== null)
         )
     ).sort((a, b) => a - b);
   }, [langSources]);
 
   // Sources de la saison sélectionnée
   const seasonSources = useMemo(() => {
-    return langSources.filter(
-        (source) =>
-            (Number(source.season) || 1) === selectedSeason
-    );
+    if (selectedSeason === null) return [];
+    return langSources.filter((source) => source.season === selectedSeason);
   }, [langSources, selectedSeason]);
 
   // Épisodes de la saison sélectionnée
   const episodes = useMemo(() => {
     return Array.from(
         new Set(
-            seasonSources.map(
-                (source) => Number(source.episode) || 1
-            )
+            seasonSources
+                .map((source) => source.episode)
+                .filter((episode): episode is number => episode !== null)
         )
     ).sort((a, b) => a - b);
   }, [seasonSources]);
 
   // Serveurs disponibles pour l'épisode sélectionné
   const episodeSources = useMemo(() => {
-    return seasonSources.filter(
-        (source) =>
-            (Number(source.episode) || 1) === selectedEpisode
-    );
+    if (selectedEpisode === null) return [];
+    return seasonSources.filter((source) => source.episode === selectedEpisode);
   }, [seasonSources, selectedEpisode]);
+
+  const selectedEpisodeLabel = [
+    selectedSeason !== null ? `S${selectedSeason}` : null,
+    selectedEpisode !== null ? `Ép. ${selectedEpisode}` : null,
+  ].filter((label): label is string => label !== null).join(' ');
 
   // Document affiché dans le WebView
   const webViewSource = useMemo(() => {
@@ -317,6 +348,18 @@ export default function PlayerScreen() {
     };
   }, [activeUrl]);
 
+  const fallbackWebViewSource = useMemo(() => {
+    if (!fallbackPageUrl) return null;
+
+    return {
+      uri: fallbackPageUrl,
+      headers: {
+        Referer: getBaseApiUrl(),
+        Origin: getBaseApiUrl(),
+      },
+    };
+  }, [fallbackPageUrl]);
+
   // Changement de langue
   const handleSelectLang = (lang: string) => {
     setSelectedLang(lang);
@@ -328,8 +371,8 @@ export default function PlayerScreen() {
     if (available.length > 0) {
       const target = available[0];
 
-      setSelectedSeason(Number(target.season) || 1);
-      setSelectedEpisode(Number(target.episode) || 1);
+      setSelectedSeason(target.season);
+      setSelectedEpisode(target.episode);
       setSelectedHost(target.host);
       setActiveUrl(target.url);
     }
@@ -339,13 +382,10 @@ export default function PlayerScreen() {
   const handleSelectSeason = (season: number) => {
     setSelectedSeason(season);
 
-    const target = langSources.find(
-        (source) =>
-            (Number(source.season) || 1) === season
-    );
+    const target = langSources.find((source) => source.season === season);
 
     if (target) {
-      setSelectedEpisode(Number(target.episode) || 1);
+      setSelectedEpisode(target.episode);
       setSelectedHost(target.host);
       setActiveUrl(target.url);
     }
@@ -361,10 +401,7 @@ export default function PlayerScreen() {
   const handleSelectEpisode = (episode: number) => {
     setSelectedEpisode(episode);
 
-    const target = seasonSources.find(
-        (source) =>
-            (Number(source.episode) || 1) === episode
-    );
+    const target = seasonSources.find((source) => source.episode === episode);
 
     if (target) {
       setSelectedHost(target.host);
@@ -392,17 +429,33 @@ export default function PlayerScreen() {
             {selectedHost ? (
                 <Text style={styles.headerSub}>
                   {selectedHost} • {selectedLang}
-                  {isSeries
-                      ? ` • S${selectedSeason} Ép. ${selectedEpisode}`
-                      : ''}
+                  {isSeries && selectedEpisodeLabel ? ` • ${selectedEpisodeLabel}` : ''}
                 </Text>
             ) : null}
           </View>
         </SafeAreaView>
 
         {/* Lecteur vidéo */}
-        <View style={styles.videoSurface}>
-          {loading ? (
+        <View style={showWebFallback ? styles.fallbackSurface : styles.videoSurface}>
+          {showWebFallback && fallbackWebViewSource ? (
+              <WebView
+                  key={`${fallbackPageUrl}#${reloadCount}`}
+                  source={fallbackWebViewSource}
+                  style={styles.videoPlayer}
+                  originWhitelist={['*']}
+                  allowsFullscreenVideo
+                  javaScriptEnabled
+                  domStorageEnabled
+                  mixedContentMode="always"
+                  mediaPlaybackRequiresUserAction={false}
+                  allowsInlineMediaPlayback
+                  userAgent={CHROME_USER_AGENT}
+                  onError={() => {
+                    setShowWebFallback(false);
+                    setError('Impossible de charger la page de lecture du site. Vérifie ta connexion puis réessaie.');
+                  }}
+              />
+          ) : loading ? (
               <View style={styles.centerContainer}>
                 <ActivityIndicator size="large" color="#e50914" />
                 <Text style={styles.loadingText}>
@@ -459,6 +512,7 @@ export default function PlayerScreen() {
         </View>
 
         {/* Commandes du lecteur */}
+        {!showWebFallback && (
         <ScrollView
             style={styles.controlsScroll}
             showsVerticalScrollIndicator={false}
@@ -515,7 +569,7 @@ export default function PlayerScreen() {
           )}
 
           {/* Saisons */}
-          {isSeries && seasons.length > 1 && (
+          {isSeries && (seasons.length > 1 || (seasons.length === 1 && selectedSeason === null)) && (
               <View style={styles.controlSection}>
                 <Text style={styles.sectionTitle}>Saisons</Text>
 
@@ -594,7 +648,7 @@ export default function PlayerScreen() {
           {isSeries && episodes.length > 0 && (
               <View style={styles.controlSection}>
                 <Text style={styles.sectionTitle}>
-                  Épisodes — Saison {selectedSeason}
+                  Épisodes — Saison {selectedSeason ?? '—'}
                 </Text>
 
                 <View style={styles.episodesVerticalList}>
@@ -644,6 +698,7 @@ export default function PlayerScreen() {
 
           <View style={styles.bottomSpacer} />
         </ScrollView>
+        )}
       </View>
   );
 }
@@ -685,6 +740,12 @@ const styles = StyleSheet.create({
   videoSurface: {
     width: '100%',
     aspectRatio: 16 / 9,
+    backgroundColor: '#000000',
+    overflow: 'hidden',
+  },
+  fallbackSurface: {
+    flex: 1,
+    width: '100%',
     backgroundColor: '#000000',
     overflow: 'hidden',
   },

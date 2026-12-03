@@ -1,4 +1,52 @@
-import { MediaItem } from '../types/media';
+import { MediaItem, MediaSourceItem } from '../types/media';
+
+export function normalizeMediaIndex(value: unknown): number | null {
+  if (typeof value !== 'number' && typeof value !== 'string') return null;
+  if (typeof value === 'string' && value.trim() === '') return null;
+
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
+}
+
+export function mergeMediaSources(
+  sources: MediaSourceItem[],
+  additions: MediaSourceItem[],
+): MediaSourceItem[] {
+  const merged = [...sources];
+
+  for (const source of additions) {
+    const existingIndex = merged.findIndex((existing) =>
+      existing.url === source.url &&
+      (existing.lang || '').toLowerCase() === (source.lang || '').toLowerCase() &&
+      (existing.season === null || source.season === null || existing.season === source.season) &&
+      (existing.episode === null || source.episode === null || existing.episode === source.episode),
+    );
+
+    if (existingIndex === -1) {
+      merged.push(source);
+      continue;
+    }
+
+    const existing = merged[existingIndex];
+    const hasCompleteExistingIndex = existing.season !== null && existing.episode !== null;
+    const hasCompleteIncomingIndex = source.season !== null && source.episode !== null;
+    merged[existingIndex] = {
+      ...existing,
+      season: hasCompleteExistingIndex
+        ? existing.season
+        : hasCompleteIncomingIndex
+          ? source.season
+          : existing.season ?? source.season,
+      episode: hasCompleteExistingIndex
+        ? existing.episode
+        : hasCompleteIncomingIndex
+          ? source.episode
+          : existing.episode ?? source.episode,
+    };
+  }
+
+  return merged;
+}
 
 /**
  * Generate a stable key for React list reconciliation.

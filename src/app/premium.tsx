@@ -23,8 +23,14 @@ import {
   Loader2,
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
-import { getBaseApiUrl } from '@/services/api';
+import { getAuthToken, getBaseApiUrl } from '@/services/api';
 import { colors } from '@/theme/theme';
+import {
+  calculatePremiumPromotionalAmount,
+  isPremiumPromotionActive,
+  PREMIUM_PROMOTION_OFFERS,
+} from '@/services/premium-promotion';
+import type { PremiumPromotionPlan } from '@/services/premium-promotion';
 
 const PERKS = [
   'Accès illimité à l\'intégralité du catalogue',
@@ -54,6 +60,19 @@ interface Country {
 
 interface PaymentConfigResponse {
   countries: Country[];
+  promotion?: {
+    startsAt: string;
+    endsAt: string;
+    offers: { plan: PremiumPromotionPlan; months: number; discountPercent: number }[];
+  };
+}
+
+type PlanCode = 'MONTHLY' | 'YEARLY' | PremiumPromotionPlan;
+
+function formatPromotionPrice(amount: number, currency: string) {
+  return currency === '€'
+    ? (amount / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    : amount.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
 }
 
 export default function PremiumScreen() {
@@ -65,7 +84,13 @@ export default function PremiumScreen() {
   const [configLoading, setConfigLoading] = useState(true);
   const [selectedCountry, setSelectedCountry] = useState<string | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string | null>(null);
-  const [loadingPlan, setLoadingPlan] = useState<'MONTHLY' | 'YEARLY' | null>(null);
+  const [loadingPlan, setLoadingPlan] = useState<PlanCode | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     fetch(`${getBaseApiUrl()}/api/payment/config`)
@@ -82,8 +107,16 @@ export default function PremiumScreen() {
   const availableMethods = config?.countries.find((c) => c.code === selectedCountry)?.methods ?? [];
   const canSubscribe = Boolean(selectedCountry && selectedPaymentMethod);
   const isPremium = user?.role === 'SUBSCRIBER' || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
+  const promotionActive = Boolean(
+    config?.promotion &&
+      isPremiumPromotionActive(now, config.promotion.startsAt, config.promotion.endsAt),
+  );
+  const premiumOffers = config?.promotion?.offers ?? PREMIUM_PROMOTION_OFFERS;
+  const additionalOffers = promotionActive
+    ? premiumOffers
+    : premiumOffers.filter((offer) => offer.months !== 1 && offer.months !== 12);
 
-  const subscribe = async (plan: 'MONTHLY' | 'YEARLY') => {
+  const subscribe = async (plan: PlanCode) => {
 
     if (!isAuthenticated) {
       Alert.alert('Connexion requise', 'Connectez-vous pour souscrire au Premium.', [
@@ -107,9 +140,13 @@ export default function PremiumScreen() {
         endpoint = '/api/payment/paypal/create-order';
       }
 
+      const token = await getAuthToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+
       const res = await fetch(`${baseUrl}${endpoint}`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           plan,
           country: selectedCountry,
@@ -255,7 +292,7 @@ export default function PremiumScreen() {
             )}
 
             {/* Plans */}
-            <View style={styles.plansContainer}>
+            {!promotionActive ? <View style={styles.plansContainer}>
               {/* Monthly */}
               <View style={styles.planCard}>
                 <View style={styles.planTagMonthly}>
@@ -342,7 +379,78 @@ export default function PremiumScreen() {
                   </Text>
                 )}
               </View>
-            </View>
+            </View> : null}
+            {additionalOffers.length ? (
+              <View style={styles.promotionPlansContainer}>
+                <Text style={styles.promotionSectionTitle}>
+                  {promotionActive ? "Offres de fin d'année" : 'Forfaits de 3, 6 et 9 mois disponibles toute l’année'}
+                </Text>
+                {additionalOffers.map((offer) => {
+                  const prices = getPrices(selectedCountry);
+                  const unitMultiplier = prices.currency === '€' ? 100 : 1;
+                  const regularUnitPrice = offer.plan === 'YEARLY' ? prices.yearly : prices.monthly;
+                  const regularUnitAmount = Number(regularUnitPrice.replace(/\s/g, '').replace(',', '.'));
+                  const regularAmount = Math.round(
+                    regularUnitAmount * unitMultiplier * (offer.plan === 'YEARLY' ? 1 : offer.months),
+                  );
+                  const promotionalAmount = promotionActive
+                    ? calculatePremiumPromotionalAmount(regularAmount, offer.plan, now)
+                    : null;
+
+                  return (
+                    <View
+                      key={offer.plan}
+                      style={[styles.planCard, promotionActive && styles.promotionPlanCard]}
+                    >
+                      {promotionalAmount !== null ? (
+                        <View style={styles.promotionDiscount}>
+                          <Text style={styles.promotionDiscountText}>-{offer.discountPercent}%</Text>
+                        </View>
+                      ) : null}
+                      <Text style={styles.planTitle}>Pass Premium {offer.months} mois</Text>
+                      <Text style={styles.planSub}>
+                        {promotionalAmount !== null
+                          ? 'Offre valable du 10 décembre 2026 au 2 janvier 2027'
+                          : 'Tarif standard, disponible toute l’année'}
+                      </Text>
+                      {promotionalAmount !== null ? (
+                        <Text style={styles.promotionOriginalPrice}>
+                          {formatPromotionPrice(regularAmount, prices.currency)} {prices.currency}
+                        </Text>
+                      ) : null}
+                      <View style={styles.priceRow}>
+                        <Text style={promotionalAmount !== null ? styles.promotionPriceValue : styles.priceValue}>
+                          {formatPromotionPrice(promotionalAmount ?? regularAmount, prices.currency)}
+                        </Text>
+                        <Text style={styles.priceCurrency}>{prices.currency} au total</Text>
+                      </View>
+                      <TouchableOpacity
+                        style={[
+                          styles.planBtn,
+                          promotionalAmount !== null ? styles.planBtnYearly : styles.planBtnMonthly,
+                        ]}
+                        onPress={() => subscribe(offer.plan)}
+                        disabled={loadingPlan !== null || !canSubscribe}
+                        activeOpacity={0.8}
+                      >
+                        {loadingPlan === offer.plan ? (
+                          <Loader2 color={colors.foreground} size={16} />
+                        ) : (
+                          <Text
+                            style={[
+                              styles.planBtnText,
+                              promotionalAmount !== null && styles.planBtnTextYearly,
+                            ]}
+                          >
+                            Choisir {offer.months} mois
+                          </Text>
+                        )}
+                      </TouchableOpacity>
+                    </View>
+                  );
+                })}
+              </View>
+            ) : null}
           </>
         )}
 
@@ -512,6 +620,45 @@ const styles = StyleSheet.create({
   plansContainer: {
     paddingHorizontal: 16,
     gap: 16,
+  },
+  promotionPlansContainer: {
+    paddingHorizontal: 16,
+    marginTop: 28,
+    gap: 12,
+  },
+  promotionSectionTitle: {
+    color: colors.textPrimary,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  promotionPlanCard: {
+    backgroundColor: '#15130F',
+    borderWidth: 1,
+    borderColor: 'rgba(245, 158, 11, 0.45)',
+    borderRadius: 16,
+    padding: 16,
+  },
+  promotionDiscount: {
+    alignSelf: 'flex-start',
+    backgroundColor: colors.warning,
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  promotionDiscountText: {
+    color: colors.background,
+    fontSize: 11,
+    fontWeight: '800',
+  },
+  promotionOriginalPrice: {
+    color: colors.textTertiary,
+    fontSize: 12,
+    textDecorationLine: 'line-through',
+  },
+  promotionPriceValue: {
+    color: colors.warning,
+    fontSize: 28,
+    fontWeight: '900',
   },
   planCard: {
     backgroundColor: colors.card,

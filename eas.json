@@ -27,10 +27,12 @@
       "environment": "production",
       "autoIncrement": true,
       "env": {
-        "BUMP_VERSION": "1"
+        "EXPO_PUBLIC_API_URL": "https://www.cinemax-stream.site",
+        "BUMP_VERSION": "1",
+        "ADMOB_REQUIRE_REAL_ANDROID_ID": "1"
       },
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "apk"
       },
       "ios": {
         "resourceClass": "m-medium"

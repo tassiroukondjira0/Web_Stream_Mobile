@@ -2,7 +2,9 @@ import * as SecureStore from 'expo-secure-store';
 import {
   AdminMediaItem,
   AdminMediaListResponse,
+  AdminContactMessage,
   AdminNotificationPayload,
+  AdminNotificationBroadcast,
   AdminNotificationResponse,
   AdminProviderAssetListResponse,
   AdminReview,
@@ -14,6 +16,7 @@ import {
   MediaItem,
   MediaPlaybackResponse,
   MediaSourcesResponse,
+  MediaReviewsResponse,
   SearchResultItem,
   User,
   VideoUrlResponse,
@@ -21,9 +24,10 @@ import {
 import { cleanTitle, slugToFallbackTitle } from '@/services/media.utils';
 
 const TOKEN_KEY = 'cinemax_auth_token';
+const API_REQUEST_TIMEOUT_MS = 30_000;
 
 // URL par défaut si non configurée dans .env
-const DEFAULT_API_URL = 'https://web-stream-mncx.onrender.com';
+const DEFAULT_API_URL = 'https://www.cinemax-stream.site';
 
 export function getBaseApiUrl(): string {
   const envUrl = process.env.EXPO_PUBLIC_API_URL;
@@ -203,6 +207,41 @@ export async function removeAuthToken(): Promise<void> {
   }
 }
 
+async function withRequestTimeout<T>(
+  operation: (signal: AbortSignal) => Promise<T>,
+  timeoutMs: number = API_REQUEST_TIMEOUT_MS,
+  externalSignal?: AbortSignal | null,
+): Promise<T> {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+  const abortFromCaller = () => controller.abort();
+
+  if (externalSignal?.aborted) {
+    controller.abort();
+  } else {
+    externalSignal?.addEventListener('abort', abortFromCaller, { once: true });
+  }
+
+  try {
+    return await operation(controller.signal);
+  } catch (error) {
+    if (timedOut) {
+      throw new Error(`La requête a expiré après ${Math.ceil(timeoutMs / 1000)} secondes. Vérifie ta connexion puis réessaie.`);
+    }
+    if (!externalSignal?.aborted && error instanceof TypeError) {
+      throw new Error('Connexion au serveur impossible. Vérifie ta connexion puis réessaie.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timeoutId);
+    externalSignal?.removeEventListener('abort', abortFromCaller);
+  }
+}
+
 async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const baseUrl = getBaseApiUrl();
   const token = await getAuthToken();
@@ -217,28 +256,31 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   }
 
   const url = `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-  const response = await fetch(url, {
-    ...options,
-    headers,
-  });
+  return withRequestTimeout(async (signal) => {
+    const response = await fetch(url, {
+      ...options,
+      headers,
+      signal,
+    });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    let parsedError: string | undefined;
-    try {
-      const json = JSON.parse(errorText);
-      parsedError = json.error || json.message;
-    } catch {
-      // Réponse non JSON (page HTML 404, proxy…) : on évite d'afficher tout le document.
-      const trimmed = errorText.trimStart();
-      if (trimmed && !trimmed.startsWith('<')) {
-        parsedError = errorText.slice(0, 300);
+    if (!response.ok) {
+      const errorText = await response.text();
+      let parsedError: string | undefined;
+      try {
+        const json = JSON.parse(errorText);
+        parsedError = json.error || json.message;
+      } catch {
+        // Réponse non JSON (page HTML 404, proxy…) : on évite d'afficher tout le document.
+        const trimmed = errorText.trimStart();
+        if (trimmed && !trimmed.startsWith('<')) {
+          parsedError = errorText.slice(0, 300);
+        }
       }
+      throw new Error(parsedError || `HTTP ${response.status}`);
     }
-    throw new Error(parsedError || `HTTP ${response.status}`);
-  }
 
-  return response.json();
+    return await response.json();
+  }, API_REQUEST_TIMEOUT_MS, options.signal);
 }
 
 export const Api = {
@@ -304,7 +346,7 @@ export const Api = {
     });
     if (params.title) qs.set('title', params.title);
     if (params.year) qs.set('year', String(params.year));
-    if (params.season) qs.set('season', String(params.season));
+    if (params.season != null) qs.set('season', String(params.season));
 
     return request<MediaPlaybackResponse>(`/api/media-playback?${qs.toString()}`);
   },
@@ -331,16 +373,19 @@ export const Api = {
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
     }
-    const response = await fetch(`${baseUrl}/api/auth/login`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ email, password }),
+    return withRequestTimeout(async (signal) => {
+      const response = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ email, password }),
+        signal,
+      });
+      const data = await response.json();
+      if (response.ok && data.token) {
+        await setAuthToken(data.token);
+      }
+      return { ok: response.ok, status: response.status, ...data };
     });
-    const data = await response.json();
-    if (response.ok && data.token) {
-      await setAuthToken(data.token);
-    }
-    return { ok: response.ok, status: response.status, ...data };
   },
 
   async register(name: string, email: string, password: string, country: string, phoneNumber: string): Promise<{ success: boolean; user: User; token: string }> {
@@ -462,13 +507,16 @@ export const Api = {
     latestBuild: { type: 'eas' | 'local'; buildDate: string; downloadUrl: string; size?: number } | null;
   }> {
     const baseUrl = getBaseApiUrl();
-    const response = await fetch(`${baseUrl}/api/latest-build`, {
-      headers: { 'Content-Type': 'application/json' },
+    return withRequestTimeout(async (signal) => {
+      const response = await fetch(`${baseUrl}/api/latest-build`, {
+        headers: { 'Content-Type': 'application/json' },
+        signal,
+      });
+      if (!response.ok) {
+        return { hasNewBuild: false, latestBuild: null };
+      }
+      return await response.json();
     });
-    if (!response.ok) {
-      return { hasNewBuild: false, latestBuild: null };
-    }
-    return response.json();
   },
 
   // Réveiller le serveur Render (endpoint public, pas d'auth requise)
@@ -478,15 +526,14 @@ export const Api = {
     const baseUrl = getBaseApiUrl();
     for (let i = 0; i < maxRetries; i++) {
       try {
-        const controller = new AbortController();
-        const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-        const res = await fetch(`${baseUrl}/api/catalog?type=MOVIE&page=1&limit=1`, {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-        });
-        clearTimeout(timeoutId);
+        const res = await withRequestTimeout((signal) =>
+          fetch(`${baseUrl}/api/catalog?type=MOVIE&page=1&limit=1`, {
+            method: 'GET',
+            headers: { 'Content-Type': 'application/json' },
+            signal,
+          }),
+          15000,
+        );
 
         if (res.ok) return true;
       } catch {
@@ -559,11 +606,56 @@ export const Api = {
     });
   },
 
+  // Contact messages
+  async getAdminContactMessages(cursor?: string): Promise<{ messages: AdminContactMessage[]; nextCursor: string | null }> {
+    const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
+    return request<{ messages: AdminContactMessage[]; nextCursor: string | null }>(`/api/admin/contact-messages${query}`);
+  },
+
+  async replyToAdminContactMessage(messageId: string, reply: string): Promise<{ success: boolean }> {
+    return request<{ success: boolean }>('/api/admin/contact-messages/reply', {
+      method: 'POST',
+      body: JSON.stringify({ messageId, reply }),
+    });
+  },
+
   // Notifications
   async sendAdminNotification(payload: AdminNotificationPayload): Promise<AdminNotificationResponse> {
     return request<AdminNotificationResponse>('/api/admin/notifications', {
       method: 'POST',
       body: JSON.stringify(payload),
+    });
+  },
+
+  async getAdminNotificationHistory(): Promise<{ broadcasts: AdminNotificationBroadcast[] }> {
+    return request<{ broadcasts: AdminNotificationBroadcast[] }>('/api/admin/notifications');
+  },
+
+  async getMediaReviews(slug: string): Promise<MediaReviewsResponse> {
+    return request<MediaReviewsResponse>(`/api/reviews?slug=${encodeURIComponent(slug)}`);
+  },
+
+  async submitMediaReview(slug: string, rating: number, comment: string): Promise<{ success: boolean }> {
+    return request<{ success: boolean }>('/api/reviews', {
+      method: 'POST',
+      body: JSON.stringify({ slug, rating, comment }),
+    });
+  },
+
+  async sendChatMessage(
+    message: string,
+    history: { role: 'user' | 'assistant'; content: string }[] = []
+  ): Promise<{ reply: string }> {
+    return request<{ reply: string }>('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message, history }),
+    });
+  },
+
+  async subscribeNewsletter(email: string, consent: boolean): Promise<{ success: boolean; message: string }> {
+    return request<{ success: boolean; message: string }>('/api/newsletter', {
+      method: 'POST',
+      body: JSON.stringify({ email, consent }),
     });
   },
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -10,14 +10,16 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import { ArrowLeft, Send } from 'lucide-react-native';
+import { ArrowLeft, Send, History, Mail } from 'lucide-react-native';
 import { Api } from '@/services/api';
+import { AdminNotificationBroadcast } from '@/types/media';
 import { colors } from '@/theme/theme';
 
 const targets = [
-  { value: 'ALL' as const, label: 'Tous (sauf admins)' },
+  { value: 'ALL' as const, label: 'Tous, admins inclus' },
   { value: 'SUBSCRIBERS' as const, label: 'Abonnés Premium' },
   { value: 'MOBILE_APP' as const, label: 'Appareils mobiles (push)' },
+  { value: 'NEWSLETTER' as const, label: 'Newsletter (e-mail)' },
 ];
 
 const types = [
@@ -31,9 +33,42 @@ export default function AdminNotificationsScreen() {
   const [title, setTitle] = useState('');
   const [message, setMessage] = useState('');
   const [link, setLink] = useState('');
-  const [target, setTarget] = useState<'ALL' | 'SUBSCRIBERS' | 'MOBILE_APP'>('ALL');
+  const [target, setTarget] = useState<'ALL' | 'SUBSCRIBERS' | 'MOBILE_APP' | 'NEWSLETTER'>('ALL');
   const [type, setType] = useState<'ANNONCE' | 'NOUVEAUTE'>('ANNONCE');
   const [sending, setSending] = useState(false);
+  const [history, setHistory] = useState<AdminNotificationBroadcast[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState<string | null>(null);
+
+  const loadHistory = useCallback(async () => {
+    setHistoryLoading(true);
+    try {
+      const data = await Api.getAdminNotificationHistory();
+      setHistory(data.broadcasts || []);
+      setHistoryError(null);
+    } catch (e: any) {
+      setHistoryError(e?.message || 'Impossible de charger l\'historique.');
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    Api.getAdminNotificationHistory()
+      .then((data) => {
+        if (active) setHistory(data.broadcasts || []);
+      })
+      .catch((e: any) => {
+        if (active) setHistoryError(e?.message || 'Impossible de charger l\'historique.');
+      })
+      .finally(() => {
+        if (active) setHistoryLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const sendNotification = async () => {
     if (!title.trim() || !message.trim()) {
@@ -53,6 +88,7 @@ export default function AdminNotificationsScreen() {
       setTitle('');
       setMessage('');
       setLink('');
+      await loadHistory();
     } catch (e: any) {
       Alert.alert('Erreur', e?.message || 'Impossible d\'envoyer la notification.');
     } finally {
@@ -82,8 +118,8 @@ export default function AdminNotificationsScreen() {
       >
         <View style={styles.form}>
           <Text style={styles.formDesc}>
-            Envoyez une notification in-app à tous vos utilisateurs, aux abonnés Premium,
-            ou une push notification uniquement aux appareils mobiles.
+            Envoyez une annonce à tous les comptes (admins inclus, sauf vous), aux abonnés Premium,
+            aux appareils mobiles ou aux inscrits newsletter. Un digest newsletter indépendant est envoyé chaque semaine.
           </Text>
 
           <Text style={styles.label}>Titre</Text>
@@ -135,6 +171,16 @@ export default function AdminNotificationsScreen() {
             ))}
           </View>
 
+          <Text style={styles.helperText}>
+            {target === 'ALL'
+              ? 'Tous les comptes recevront l’annonce, sauf le compte qui l’envoie.'
+              : target === 'NEWSLETTER'
+                ? 'Un e-mail est envoyé à chaque adresse inscrite à la newsletter.'
+                : target === 'MOBILE_APP'
+                  ? 'Push envoyé aux appareils enregistrés, sauf celui de l’expéditeur.'
+                  : 'Notification envoyée aux comptes Premium, sauf celui de l’expéditeur.'}
+          </Text>
+
           <Text style={styles.label}>Type</Text>
           <View style={styles.chipRow}>
             {types.map((t) => (
@@ -160,6 +206,37 @@ export default function AdminNotificationsScreen() {
             <Send color={colors.primaryForeground} size={18} />
             <Text style={styles.sendBtnText}>{sending ? 'Envoi...' : 'Envoyer'}</Text>
           </TouchableOpacity>
+        </View>
+
+        <View style={styles.historySection}>
+          <View style={styles.historyHeading}>
+            <History color={colors.warning} size={19} />
+            <Text style={styles.sectionHeading}>Historique des annonces</Text>
+          </View>
+          {historyLoading ? (
+            <Text style={styles.historyMessage}>Chargement de l’historique…</Text>
+          ) : historyError ? (
+            <Text style={styles.historyError}>{historyError}</Text>
+          ) : history.length === 0 ? (
+            <Text style={styles.historyMessage}>Aucune annonce envoyée pour le moment.</Text>
+          ) : (
+            history.map((item) => (
+              <View key={item.id} style={styles.historyCard}>
+                <View style={styles.historyTitleRow}>
+                  <Text style={styles.historyTitle}>{item.title}</Text>
+                  <Mail color={colors.textTertiary} size={15} />
+                </View>
+                <Text style={styles.historyBody}>{item.message}</Text>
+                <Text style={styles.historyMeta}>
+                  {item.senderName} · {new Date(item.createdAt).toLocaleString('fr-FR')}
+                </Text>
+                <Text style={styles.historyMeta}>
+                  {item.recipientCount} compte(s) · {item.pushCount} push · {item.newsletterSentCount} e-mail(s) newsletter
+                  {item.newsletterFailedCount > 0 ? ` · ${item.newsletterFailedCount} échec(s)` : ''}
+                </Text>
+              </View>
+            ))
+          )}
         </View>
       </ScrollView>
     </View>
@@ -277,5 +354,67 @@ const styles = StyleSheet.create({
     color: colors.primaryForeground,
     fontSize: 15,
     fontWeight: '700',
+  },
+  helperText: {
+    color: colors.textTertiary,
+    fontSize: 12,
+    marginTop: 10,
+    lineHeight: 18,
+  },
+  historySection: {
+    paddingHorizontal: 16,
+    paddingTop: 24,
+  },
+  historyHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 14,
+  },
+  sectionHeading: {
+    color: colors.textPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  historyMessage: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    paddingVertical: 12,
+  },
+  historyError: {
+    color: colors.error,
+    fontSize: 13,
+    paddingVertical: 12,
+  },
+  historyCard: {
+    backgroundColor: colors.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 10,
+  },
+  historyTitleRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  historyTitle: {
+    color: colors.textPrimary,
+    fontSize: 15,
+    fontWeight: '700',
+    flex: 1,
+  },
+  historyBody: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+  },
+  historyMeta: {
+    color: colors.textTertiary,
+    fontSize: 11,
+    marginTop: 8,
   },
 });

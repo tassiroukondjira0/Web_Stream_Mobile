@@ -21,6 +21,7 @@ export default function AdminLayout() {
       <Stack.Screen name="medias" options={{ title: 'Médias' }} />
       <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
       <Stack.Screen name="reviews" options={{ title: 'Avis' }} />
+      <Stack.Screen name="contact-messages" options={{ title: 'Messages de contact' }} />
       <Stack.Screen name="sync" options={{ title: 'Synchronisation' }} />
       <Stack.Screen name="provider-assets" options={{ title: 'Assets partenaires' }} />
     </Stack>

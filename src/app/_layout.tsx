@@ -128,6 +128,7 @@ export default function RootLayout() {
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
             {/* Non-tab screens */}
+            <Stack.Screen name="assistant" />
             <Stack.Screen name="explore" />
             <Stack.Screen name="media/[id]" />
             <Stack.Screen

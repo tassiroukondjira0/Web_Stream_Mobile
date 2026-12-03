@@ -58,8 +58,8 @@ export interface MediaSourceItem {
   host: string;
   label: string;
   lang: string;
-  season: number;
-  episode: number;
+  season: number | null;
+  episode: number | null;
   url: string;
 }
 
@@ -82,7 +82,7 @@ export interface AppNotification {
 
 export interface PlaybackEpisode {
   episode_number: number;
-  season_number?: number;
+  season_number?: number | null;
   name: string;
   overview?: string | null;
   air_date?: string | null;
@@ -113,6 +113,7 @@ export interface MediaPlaybackResponse {
   mediaType: 'movie' | 'tv';
   sources: PlaybackSource[];
   languages: string[];
+  activeSeason: number | null;
   seasons: PlaybackSeason[];
   episodes: PlaybackEpisode[];
 }
@@ -184,6 +185,15 @@ export interface AdminReview {
   userEmail: string;
 }
 
+export interface AdminContactMessage {
+  id: string;
+  name: string;
+  email: string;
+  subject: 'general' | 'account' | 'payment' | 'player' | 'premium' | 'suggestion' | 'other';
+  message: string;
+  createdAt: string;
+}
+
 export interface AdminProviderAsset {
   id: string;
   provider: string;
@@ -231,8 +241,25 @@ export interface AdminNotificationPayload {
   title: string;
   message: string;
   link?: string | null;
-  target: 'ALL' | 'SUBSCRIBERS' | 'MOBILE_APP';
+  target: 'ALL' | 'SUBSCRIBERS' | 'MOBILE_APP' | 'NEWSLETTER';
   type: 'ANNONCE' | 'NOUVEAUTE';
+}
+
+export interface AdminNotificationBroadcast {
+  id: string;
+  senderId: string;
+  senderName: string;
+  senderEmail: string;
+  title: string;
+  message: string;
+  link: string | null;
+  target: 'ALL' | 'SUBSCRIBERS' | 'MOBILE_APP' | 'NEWSLETTER';
+  type: 'ANNONCE' | 'NOUVEAUTE';
+  recipientCount: number;
+  pushCount: number;
+  newsletterSentCount: number;
+  newsletterFailedCount: number;
+  createdAt: string;
 }
 
 export interface AdminNotificationResponse {
@@ -240,4 +267,23 @@ export interface AdminNotificationResponse {
   count: number;
   pushSent: number;
   message: string;
+  newsletterSent?: number;
+  newsletterFailed?: number;
+  broadcastId?: string;
+}
+
+export interface MediaReview {
+  id: string;
+  rating: number;
+  comment: string | null;
+  createdAt: string;
+  userName: string;
+  isOwn: boolean;
+}
+
+export interface MediaReviewsResponse {
+  reviews: MediaReview[];
+  average: number;
+  count: number;
+  currentUserReview: { id: string; rating: number; comment: string | null } | null;
 }

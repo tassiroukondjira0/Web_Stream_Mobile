@@ -27,10 +27,12 @@ import {
   MediaItem,
   MediaSourceItem,
   PlaybackEpisode,
+  PlaybackSeason,
 } from '@/types/media';
 import { Api, getBaseApiUrl, resolveApiUrl, toMediaSlug } from '@/services/api';
-import { cleanTitle } from '@/services/media.utils';
+import { cleanTitle, mergeMediaSources, normalizeMediaIndex } from '@/services/media.utils';
 import { useAuth } from '@/context/AuthContext';
+import MediaComments from '@/components/MediaComments';
 import { colors } from '@/theme/theme';
 
 const { width } = Dimensions.get('window');
@@ -73,14 +75,14 @@ export default function MediaDetailScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ id: string; mediaData?: string }>();
 
-  let media: MediaItem | null = null;
-  if (params.mediaData) {
+  const media = useMemo((): MediaItem | null => {
+    if (!params.mediaData) return null;
     try {
-      media = JSON.parse(params.mediaData);
+      return JSON.parse(params.mediaData) as MediaItem;
     } catch {
-      media = null;
+      return null;
     }
-  }
+  }, [params.mediaData]);
 
   const [isBookmarked, setIsBookmarked] = useState(false);
   const [bookmarkLoading, setBookmarkLoading] = useState(false);
@@ -95,8 +97,8 @@ export default function MediaDetailScreen() {
 
   // Sélecteurs de lecture
   const [selectedLang, setSelectedLang] = useState<string>('VF');
-  const [selectedSeason, setSelectedSeason] = useState<number>(1);
-  const [selectedEpisode, setSelectedEpisode] = useState<number>(1);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [selectedEpisode, setSelectedEpisode] = useState<number | null>(null);
 
   // État des menus déroulants
   const [langMenuOpen, setLangMenuOpen] = useState(false);
@@ -106,6 +108,8 @@ export default function MediaDetailScreen() {
 
   // ─── Détails TMDB des épisodes (optionnel, pour la liste) ───
   const [tmdbEpisodes, setTmdbEpisodes] = useState<PlaybackEpisode[]>([]);
+  const [tmdbEpisodesSeason, setTmdbEpisodesSeason] = useState<number | null>(null);
+  const [playbackSeasons, setPlaybackSeasons] = useState<PlaybackSeason[]>([]);
 
   // Force le rechargement des sources quand params.id change (navigation vers un autre média).
   // Expo Router peut réutiliser le composant [id] avec un nouvel ID — dans ce cas les states
@@ -120,9 +124,11 @@ export default function MediaDetailScreen() {
       setSourcesLoading(true);
       setSourcesError(null);
       setTmdbEpisodes([]);
+      setTmdbEpisodesSeason(null);
+      setPlaybackSeasons([]);
       setSelectedLang('VF');
-      setSelectedSeason(1);
-      setSelectedEpisode(1);
+      setSelectedSeason(null);
+      setSelectedEpisode(null);
     }
   }, [params.id]);
 
@@ -166,7 +172,7 @@ export default function MediaDetailScreen() {
       webPath = isSeries ? `/series/fstreamtv/${tmdbId}` : `/films/fstreamtv/${tmdbId}`;
     }
 
-    const fallbackExternalId = provider === 'TMDB' ? tmdbId : media.externalId || media.id;
+    const fallbackExternalId = tmdbId;
 
     router.push({
       pathname: '/player',
@@ -187,7 +193,7 @@ export default function MediaDetailScreen() {
     if (!media) return { sources: [] as MediaSourceItem[], activeUrl: null, error: null };
 
     const { tmdbId, provider } = extractTmdbInfo(media);
-    const targetId = provider === 'TMDB' ? tmdbId : media.id;
+    const targetId = tmdbId;
     const apiType =
       media.type === 'ANIME' ? 'anime' : media.type === 'SERIES' ? 'series' : 'movie';
 
@@ -205,12 +211,14 @@ export default function MediaDetailScreen() {
           .map((s) => ({
             ...s,
             url: resolveApiUrl(s.url),
-            season: Number(s.season) || 1,
-            episode: Number(s.episode) || 1,
+            season: normalizeMediaIndex(s.season),
+            episode: normalizeMediaIndex(s.episode),
           }));
 
         if (resolved.length > 0) {
-          return { sources: resolved, activeUrl: resolved[0].url, error: null };
+          const initialSource =
+            resolved.find((source) => source.season !== null && source.episode !== null) ?? resolved[0];
+          return { sources: resolved, activeUrl: initialSource.url, error: null };
         }
       }
 
@@ -225,7 +233,7 @@ export default function MediaDetailScreen() {
       return {
         sources: [],
         activeUrl: null,
-        error: 'Impossible de récupérer les sources vidéo.',
+        error: message,
       };
     }
   }, [media]);
@@ -235,11 +243,13 @@ export default function MediaDetailScreen() {
     setSourcesError(result.error);
     setActiveUrl(result.activeUrl);
 
-    const first = result.sources[0];
+    const first =
+      result.sources.find((source) => source.season !== null && source.episode !== null) ??
+      result.sources[0];
     if (first) {
       setSelectedLang(first.lang || 'VF');
-      setSelectedSeason(first.season || 1);
-      setSelectedEpisode(first.episode || 1);
+      setSelectedSeason(first.season);
+      setSelectedEpisode(first.episode);
     }
 
     setSourcesLoading(false);
@@ -250,13 +260,8 @@ export default function MediaDetailScreen() {
 
     let cancelled = false;
     (async () => {
-      const timeoutMs = 45_000;
-      const timeout = new Promise<never>((_, reject) =>
-        setTimeout(() => reject(new Error('Timeout')), timeoutMs),
-      );
-
       try {
-        const result = await Promise.race([resolveSources(), timeout]);
+        const result = await resolveSources();
         if (!cancelled) {
           if (result.sources.length === 0 && result.error) {
             handleFallbackPlay();
@@ -274,24 +279,65 @@ export default function MediaDetailScreen() {
     };
   }, [media, resolveSources, applySources, handleFallbackPlay]);
 
-  // ─── Charge les détails TMDB des épisodes (optionnel) ───
+  // ─── Charge les saisons, épisodes et sources avec leurs indices ───
   useEffect(() => {
     if (!media || (media.type !== 'SERIES' && media.type !== 'ANIME')) return;
 
-    const { tmdbId } = extractTmdbInfo(media);
-    const type = media.type === 'ANIME' ? 'tv' : 'tv';
+    const { tmdbId, provider } = extractTmdbInfo(media);
+    if (provider !== 'TMDB') return;
 
     let cancelled = false;
     (async () => {
       try {
         const data = await Api.getMediaPlayback({
           tmdbId,
-          type,
+          type: 'tv',
           title: cleanTitle(media.title),
           year: media.releaseYear ?? null,
+          season: selectedSeason,
         });
-        if (!cancelled && data?.episodes?.length) {
-          setTmdbEpisodes(data.episodes);
+        if (cancelled) return;
+
+        const seasons = (data.seasons ?? []).flatMap((season) => {
+          const seasonNumber = normalizeMediaIndex(season.season);
+          if (seasonNumber === null) return [];
+          return [{
+            season: seasonNumber,
+            episodes: Array.from(new Set(
+              (season.episodes ?? [])
+                .map(normalizeMediaIndex)
+                .filter((episode): episode is number => episode !== null),
+            )).sort((a, b) => a - b),
+          }];
+        });
+        const episodes = (data.episodes ?? []).flatMap((episode) => {
+          const episodeNumber = normalizeMediaIndex(episode.episode_number);
+          if (episodeNumber === null) return [];
+          return [{
+            ...episode,
+            episode_number: episodeNumber,
+            season_number: normalizeMediaIndex(episode.season_number),
+          }];
+        });
+        const playbackSources = (data.sources ?? [])
+          .filter((source) => typeof source.url === 'string' && source.url.trim().length > 0)
+          .map((source) => ({
+            ...source,
+            url: resolveApiUrl(source.url),
+            season: normalizeMediaIndex(source.season),
+            episode: normalizeMediaIndex(source.episode),
+          }));
+
+        setPlaybackSeasons(seasons);
+        setTmdbEpisodes(episodes);
+        setTmdbEpisodesSeason(normalizeMediaIndex(data.activeSeason) ?? selectedSeason);
+        if (playbackSources.length > 0) {
+          setSources((current) => mergeMediaSources(current, playbackSources));
+        }
+
+        const activeSeason = normalizeMediaIndex(data.activeSeason);
+        if (selectedSeason === null && activeSeason !== null) {
+          setSelectedSeason(activeSeason);
         }
       } catch {
         // Silencieux — la liste d'épisodes fonctionne sans les détails TMDB
@@ -301,7 +347,7 @@ export default function MediaDetailScreen() {
     return () => {
       cancelled = true;
     };
-  }, [media]);
+  }, [media, selectedSeason]);
 
   // ─── Langues disponibles ───
   const availableLangs = useMemo(() => {
@@ -317,28 +363,45 @@ export default function MediaDetailScreen() {
 
   // ─── Saisons disponibles ───
   const availableSeasons = useMemo(() => {
-    return Array.from(new Set(langSources.map((s) => Number(s.season) || 1))).sort((a, b) => a - b);
-  }, [langSources]);
+    return Array.from(
+      new Set([
+        ...langSources.map((s) => s.season).filter((season): season is number => season !== null),
+        ...playbackSeasons.map((season) => season.season),
+      ]),
+    ).sort((a, b) => a - b);
+  }, [langSources, playbackSeasons]);
 
   // ─── Sources de la saison sélectionnée ───
   const seasonSources = useMemo(() => {
-    return langSources.filter((s) => (Number(s.season) || 1) === selectedSeason);
+    if (selectedSeason === null) return [];
+    return langSources.filter((s) => s.season === selectedSeason);
   }, [langSources, selectedSeason]);
 
   // ─── Épisodes disponibles ───
   const availableEpisodes = useMemo(() => {
-    return Array.from(new Set(seasonSources.map((s) => Number(s.episode) || 1))).sort((a, b) => a - b);
+    return Array.from(
+      new Set(seasonSources.map((s) => s.episode).filter((episode): episode is number => episode !== null)),
+    ).sort((a, b) => a - b);
   }, [seasonSources]);
 
-  // Épisode effectif : reste sur selectedEpisode tant qu'il est disponible,
-  // sinon bascule sur le premier épisode de la saison.
+  // Ne sélectionne pas d'épisode si la source ne fournit pas son numéro.
   const effectiveEpisode =
-    availableEpisodes.includes(selectedEpisode) ? selectedEpisode : availableEpisodes[0] ?? 1;
+    selectedEpisode !== null && availableEpisodes.includes(selectedEpisode) ? selectedEpisode : null;
 
   // ─── Sources de l'épisode sélectionné ───
   const episodeSources = useMemo(() => {
-    return seasonSources.filter((s) => (Number(s.episode) || 1) === effectiveEpisode);
+    if (effectiveEpisode === null) return [];
+    return seasonSources.filter((s) => s.episode === effectiveEpisode);
   }, [seasonSources, effectiveEpisode]);
+
+  const seasonTmdbEpisodes = useMemo(() => {
+    if (selectedSeason === null || tmdbEpisodesSeason !== selectedSeason) return [];
+    return tmdbEpisodes.filter(
+      (episode) =>
+        (episode.season_number == null || episode.season_number === selectedSeason) &&
+        availableEpisodes.includes(episode.episode_number),
+    );
+  }, [tmdbEpisodes, tmdbEpisodesSeason, selectedSeason, availableEpisodes]);
 
   // Source active : privilégie Vidzy, sinon la première
   const activeSource = useMemo(() => {
@@ -349,9 +412,9 @@ export default function MediaDetailScreen() {
   // Trouver les détails TMDB pour un épisode donné
   const getEpisodeDetails = useCallback(
     (epNum: number): PlaybackEpisode | undefined => {
-      return tmdbEpisodes.find((e) => e.episode_number === epNum);
+      return seasonTmdbEpisodes.find((e) => e.episode_number === epNum);
     },
-    [tmdbEpisodes],
+    [seasonTmdbEpisodes],
   );
 
   // ─── Actions ───
@@ -390,8 +453,8 @@ export default function MediaDetailScreen() {
     const available = sources.filter((s) => (s.lang || 'VF') === lang);
     if (available.length > 0) {
       const target = available[0];
-      setSelectedSeason(Number(target.season) || 1);
-      setSelectedEpisode(Number(target.episode) || 1);
+      setSelectedSeason(target.season);
+      setSelectedEpisode(target.episode);
       setActiveUrl(target.url);
     }
     setLangMenuOpen(false);
@@ -399,18 +462,21 @@ export default function MediaDetailScreen() {
 
   const handleSelectSeason = (season: number) => {
     setSelectedSeason(season);
-    const target = langSources.find((s) => (Number(s.season) || 1) === season);
+    const target = langSources.find((s) => s.season === season);
     if (target) {
-      setSelectedEpisode(Number(target.episode) || 1);
+      setSelectedEpisode(target.episode);
       setActiveUrl(target.url);
+    } else {
+      setSelectedEpisode(null);
+      setActiveUrl(null);
     }
     setSeasonMenuOpen(false);
   };
 
   const handleSelectEpisode = (ep: number) => {
-    setSelectedEpisode(ep);
-    const target = seasonSources.find((s) => (Number(s.episode) || 1) === ep);
+    const target = seasonSources.find((s) => s.episode === ep);
     if (target) {
+      setSelectedEpisode(ep);
       setActiveUrl(target.url);
     }
     setEpisodeMenuOpen(false);
@@ -574,14 +640,18 @@ export default function MediaDetailScreen() {
                 </View>
 
                 {/* Saison (séries uniquement) */}
-                {isSeries && availableSeasons.length > 1 && (
+                {isSeries &&
+                  (availableSeasons.length > 1 ||
+                    (availableSeasons.length === 1 && selectedSeason === null)) && (
                   <View style={styles.controlRow}>
                     <Text style={styles.controlLabel}>Saison</Text>
                     <TouchableOpacity
                       style={styles.controlBtn}
                       onPress={() => setSeasonMenuOpen(!seasonMenuOpen)}
                       activeOpacity={0.7}>
-                      <Text style={styles.controlBtnText}>S{selectedSeason}</Text>
+                      <Text style={styles.controlBtnText}>
+                        {selectedSeason === null ? 'Choisir' : `S${selectedSeason}`}
+                      </Text>
                       <ChevronDown color={colors.textSecondary} size={16} />
                     </TouchableOpacity>
                     {seasonMenuOpen && (
@@ -610,14 +680,16 @@ export default function MediaDetailScreen() {
                 )}
 
                 {/* Épisode (séries et animés uniquement) */}
-                {isSeries && (
+                {isSeries && availableEpisodes.length > 0 && (
                   <View style={styles.controlRow}>
                     <Text style={styles.controlLabel}>Épisode</Text>
                     <TouchableOpacity
                       style={styles.controlBtn}
                       onPress={() => setEpisodeMenuOpen(!episodeMenuOpen)}
                       activeOpacity={0.7}>
-                      <Text style={styles.controlBtnText}>E{effectiveEpisode}</Text>
+                      <Text style={styles.controlBtnText}>
+                        {effectiveEpisode === null ? 'Choisir' : `E${effectiveEpisode}`}
+                      </Text>
                       <ChevronDown color={colors.textSecondary} size={16} />
                     </TouchableOpacity>
                     {episodeMenuOpen && (
@@ -698,15 +770,15 @@ export default function MediaDetailScreen() {
               </View>
 
               {/* ─── Liste des épisodes (séries uniquement) ─── */}
-              {isSeries && tmdbEpisodes.length > 0 && (
+              {isSeries && seasonTmdbEpisodes.length > 0 && availableEpisodes.length > 0 && (
                 <View style={styles.section}>
                   <View style={styles.sectionHeaderRow}>
                     <ListVideo color={colors.primary} size={20} />
                     <Text style={styles.sectionHeading}>
-                      Épisodes — Saison {selectedSeason}
+                      Épisodes — Saison {selectedSeason ?? '—'}
                     </Text>
                   </View>
-                  {tmdbEpisodes.map((ep) => {
+                  {seasonTmdbEpisodes.map((ep) => {
                     const isActive = ep.episode_number === effectiveEpisode;
                     return (
                       <TouchableOpacity
@@ -795,6 +867,8 @@ export default function MediaDetailScreen() {
               </View>
             </View>
           )}
+
+          {media && <MediaComments mediaSlug={bookmarkSlug} />}
         </View>
       </ScrollView>
     </View>

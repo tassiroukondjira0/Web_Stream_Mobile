@@ -32,7 +32,7 @@ export default function ProfileInfoScreen() {
     try {
       await Share.share({
         message:
-          'Découvrez CinéMax — votre application de streaming de films, séries et animés ! Visitez-nous : https://web-stream-mncx.onrender.com',
+          'Découvrez CinéMax — votre application de streaming de films, séries et animés ! Visitez-nous : https://www.cinemax-stream.site',
       });
     } catch {
       Alert.alert('Erreur', 'Impossible de partager le lien.');
