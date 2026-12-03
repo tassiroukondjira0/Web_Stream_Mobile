@@ -1,4 +1,4 @@
-import React, { type ReactNode } from 'react';
+import React, { type ComponentRef, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -26,13 +26,22 @@ export function PageHeader({ title }: { title: string }) {
   );
 }
 
-export function InfoPageLayout({ title, children }: { title: string; children: ReactNode }) {
+export function InfoPageLayout({
+  title,
+  children,
+  scrollViewRef,
+}: {
+  title: string;
+  children: ReactNode;
+  scrollViewRef?: React.Ref<ComponentRef<typeof ScrollView>>;
+}) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={styles.container}>
       <PageHeader title={title} />
       <ScrollView
+        ref={scrollViewRef}
         style={styles.scroll}
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 32 }]}
         showsVerticalScrollIndicator={false}

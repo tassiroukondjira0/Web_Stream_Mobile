@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import {
   Alert,
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -112,7 +115,15 @@ export default function ChangePasswordScreen() {
         <Text style={styles.headerTitle}>Modifier mon mot de passe</Text>
       </View>
 
-      <View style={styles.form}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={styles.formScroll}
+        contentContainerStyle={styles.form}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}>
         <Text style={styles.sectionTitle}>Mot de passe actuel</Text>
         <View style={styles.inputWrapper}>
           <Lock color="#71717a" size={18} />
@@ -187,7 +198,15 @@ export default function ChangePasswordScreen() {
             </>
           )}
         </TouchableOpacity>
-      </View>
+
+        <TouchableOpacity
+          style={styles.forgotPasswordLink}
+          onPress={() => router.push('/forgot-password')}
+          activeOpacity={0.7}>
+          <Text style={styles.forgotPasswordText}>Mot de passe oublié ?</Text>
+        </TouchableOpacity>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -214,8 +233,14 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: '700',
   },
-  form: {
+  keyboardAvoidingView: {
     flex: 1,
+  },
+  formScroll: {
+    flex: 1,
+  },
+  form: {
+    flexGrow: 1,
     padding: 20,
   },
   sectionTitle: {
@@ -258,6 +283,16 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 16,
     fontWeight: '700',
+  },
+  forgotPasswordLink: {
+    alignItems: 'center',
+    marginTop: 16,
+    paddingVertical: 8,
+  },
+  forgotPasswordText: {
+    color: '#a78bfa',
+    fontSize: 14,
+    fontWeight: '600',
   },
   authPrompt: {
     flex: 1,

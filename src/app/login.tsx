@@ -2,6 +2,9 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -11,7 +14,7 @@ import {
 import { Picker } from '@react-native-picker/picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Lock, LogOut, Mail, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
+import { ArrowLeft, Check, Lock, LogOut, Mail, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { saveTempPassword, clearTempPassword } from '@/services/auth.utils';
 
@@ -98,6 +101,8 @@ export default function LoginScreen() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [acceptedLegalDocuments, setAcceptedLegalDocuments] = useState(false);
+  const [legalConsentError, setLegalConsentError] = useState(false);
   const isRegisterMode = params.mode === 'register';
 
   // États pour la protection contre le brute force (login uniquement)
@@ -162,6 +167,11 @@ export default function LoginScreen() {
         setError('Le mot de passe doit contenir au moins 3 types de caractères différents (minuscules, majuscules, chiffres, symboles).');
         return;
       }
+      if (!acceptedLegalDocuments) {
+        setLegalConsentError(true);
+        return;
+      }
+      setLegalConsentError(false);
       setError(null);
       setSubmitting(true);
       try {
@@ -295,7 +305,16 @@ export default function LoginScreen() {
         </Text>
       </View>
 
-      <View style={styles.content}>
+      <KeyboardAvoidingView
+        style={styles.keyboardAvoidingView}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={styles.contentContainer}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+      >
         {user ? (
           // Connecté
           <View style={styles.profileCard}>
@@ -418,6 +437,51 @@ export default function LoginScreen() {
               </View>
             ) : null}
 
+            {isRegisterMode ? (
+              <View style={styles.legalConsentContainer}>
+                <View style={styles.legalConsentRow}>
+                  <TouchableOpacity
+                    style={[styles.legalConsentCheckbox, acceptedLegalDocuments && styles.legalConsentCheckboxChecked]}
+                    onPress={() => {
+                      const accepted = !acceptedLegalDocuments;
+                      setAcceptedLegalDocuments(accepted);
+                      if (accepted) setLegalConsentError(false);
+                    }}
+                    activeOpacity={0.75}
+                    accessibilityRole="checkbox"
+                    accessibilityState={{ checked: acceptedLegalDocuments }}
+                    accessibilityLabel="J’accepte les conditions d’utilisation et la politique de confidentialité"
+                  >
+                    {acceptedLegalDocuments ? <Check color="#ffffff" size={15} strokeWidth={3} /> : null}
+                  </TouchableOpacity>
+                  <Text style={styles.legalConsentText}>
+                    J’accepte les{' '}
+                    <Text
+                      style={styles.legalConsentLink}
+                      onPress={() => router.push('/conditions')}
+                      accessibilityRole="link"
+                    >
+                      conditions d’utilisation
+                    </Text>
+                    {' '}et la{' '}
+                    <Text
+                      style={styles.legalConsentLink}
+                      onPress={() => router.push('/confidentialite')}
+                      accessibilityRole="link"
+                    >
+                      politique de confidentialité
+                    </Text>
+                    .
+                  </Text>
+                </View>
+                {legalConsentError ? (
+                  <Text style={styles.legalConsentError}>
+                    Veuillez accepter les deux documents pour créer votre compte.
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+
             {lockoutRemaining > 0 && !isRegisterMode ? (
               <View style={styles.lockoutBox}>
                 <Text style={styles.lockoutText}>
@@ -472,7 +536,8 @@ export default function LoginScreen() {
             ) : null}
           </View>
         )}
-      </View>
+      </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
@@ -481,6 +546,9 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#09090b',
+  },
+  keyboardAvoidingView: {
+    flex: 1,
   },
   header: {
     flexDirection: 'row',
@@ -501,6 +569,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
+  },
+  contentContainer: {
+    flexGrow: 1,
     padding: 24,
     justifyContent: 'center',
   },
@@ -554,6 +625,46 @@ const styles = StyleSheet.create({
     flex: 1,
     color: '#ffffff',
     fontSize: 15,
+  },
+  legalConsentContainer: {
+    marginBottom: 8,
+    marginTop: 2,
+  },
+  legalConsentRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+  },
+  legalConsentCheckbox: {
+    alignItems: 'center',
+    borderColor: '#71717a',
+    borderRadius: 5,
+    borderWidth: 1,
+    height: 22,
+    justifyContent: 'center',
+    marginRight: 10,
+    marginTop: 1,
+    width: 22,
+  },
+  legalConsentCheckboxChecked: {
+    backgroundColor: '#e50914',
+    borderColor: '#e50914',
+  },
+  legalConsentText: {
+    color: '#a1a1aa',
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 19,
+  },
+  legalConsentLink: {
+    color: '#a78bfa',
+    textDecorationLine: 'underline',
+  },
+  legalConsentError: {
+    color: '#ef4444',
+    fontSize: 12,
+    lineHeight: 18,
+    marginLeft: 32,
+    marginTop: 6,
   },
   submitBtn: {
     backgroundColor: '#e50914',
