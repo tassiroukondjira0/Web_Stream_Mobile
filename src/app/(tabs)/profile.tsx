@@ -392,7 +392,7 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        <View style={styles.siteFooter}>
+        {isAuthenticated && <View style={styles.siteFooter}>
           <View style={styles.footerHero}>
             <View style={styles.footerEyebrow}>
               <View style={styles.footerStatusDot} />
@@ -478,7 +478,7 @@ export default function ProfileScreen() {
             <Text style={styles.footerCopyrightText}>© 2026 CinéMax</Text>
             <Text style={styles.footerCopyrightText}>Tous droits réservés.</Text>
           </View>
-        </View>
+        </View>}
       </ScrollView>
     </View>
   );

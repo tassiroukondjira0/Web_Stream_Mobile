@@ -29,7 +29,7 @@ export const legalDocuments = {
           { type: 'paragraph', text: 'Siège social : Afrique de l’Ouest.' },
           { type: 'paragraph', text: 'Responsable de la publication : Équipe Technique & Éditoriale CinéMax.' },
           { type: 'paragraph', text: 'Directeur de la publication : Le représentant légal de la structure éditrice.' },
-          { type: 'paragraph', text: 'Contact éditorial et réclamations : contact@cinemax.local' },
+          { type: 'paragraph', text: 'Contact éditorial et réclamations : cinemax.app221@gmail.com' },
           { type: 'paragraph', text: 'CinéMax est un service indépendant. Il n’est affilié à aucun studio, réseau de télévision ou fournisseur de catalogue tiers, sauf mention contraire explicite sur les fiches d’œuvres concernées.', muted: true },
         ],
       },
@@ -40,7 +40,7 @@ export const legalDocuments = {
           { type: 'paragraph', text: 'Application Web et base de données : hébergées sur une infrastructure cloud sécurisée. Les données applicatives sont stockées sur une base de données PostgreSQL gérée, avec sauvegardes régulières et chiffrement au repos.' },
           { type: 'paragraph', text: 'Diffusion vidéo : les vidéos sont lues depuis des URL directes (fichiers MP4/WebM ou playlists HLS) renseignées par l’éditeur auprès de son hébergeur vidéo dédié. La diffusion s’effectue via un réseau de distribution de contenu (CDN) pour optimiser la qualité de lecture.' },
           { type: 'paragraph', text: 'Application mobile : l’application Android (APK) est distribuée directement par CinéMax via un lien de téléchargement sécurisé disponible sur le site.' },
-          { type: 'paragraph', text: 'Les coordonnées complètes de chaque hébergeur, ainsi que ses conditions propres, sont disponibles sur demande écrite adressée à l’éditeur à contact@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Les coordonnées complètes de chaque hébergeur, ainsi que ses conditions propres, sont disponibles sur demande écrite adressée à l’éditeur à cinemax.app221@gmail.com.', muted: true },
         ],
       },
       {
@@ -58,7 +58,7 @@ export const legalDocuments = {
         title: 'Données personnelles et cookies',
         blocks: [
           { type: 'paragraph', text: 'Le traitement des données à caractère personnel, les finalités, les bases légales, les durées de conservation et l’usage des cookies sont décrits en détail dans notre Politique de Confidentialité.' },
-          { type: 'paragraph', text: 'Pour exercer vos droits (accès, rectification, effacement, limitation, opposition, portabilité), écrivez à privacy@cinemax.local. Nous nous engageons à vous répondre dans un délai de 30 jours maximum.' },
+          { type: 'paragraph', text: 'Pour exercer vos droits (accès, rectification, effacement, limitation, opposition, portabilité), écrivez à cinemax.app221@gmail.com. Nous nous engageons à vous répondre dans un délai de 30 jours maximum.' },
         ],
       },
       {
@@ -66,7 +66,7 @@ export const legalDocuments = {
         title: 'Signalement d’un contenu et droit d’auteur',
         blocks: [
           { type: 'paragraph', text: 'Toute personne titulaire de droits d’auteur ou représentant légal estimant qu’un contenu diffusé sur CinéMax porte atteinte à ses prérogatives peut saisir l’éditeur via la procédure de notification et de retrait décrite à l’article 4 de nos Conditions Générales d’Utilisation.' },
-          { type: 'paragraph', text: 'Contact dédié aux droits : droits@cinemax.local' },
+          { type: 'paragraph', text: 'Contact dédié aux droits : cinemax.app221@gmail.com' },
           { type: 'paragraph', text: 'CinéMax s’engage à traiter tout signalement légitime dans un délai de 48 heures ouvrées et à prendre les mesures conservatoires appropriées, y compris la désactivation immédiate du contenu contesté.', muted: true },
         ],
       },
@@ -100,7 +100,7 @@ export const legalDocuments = {
         title: 'Modification des mentions légales',
         blocks: [
           { type: 'paragraph', text: 'CinéMax se réserve le droit de modifier les présentes mentions légales à tout moment pour refléter les évolutions du service, de la réglementation ou de l’organisation de l’éditeur. La version applicable est celle publiée sur cette page à la date de votre consultation. Nous vous invitons à consulter régulièrement cette page pour prendre connaissance des éventuelles mises à jour.' },
-          { type: 'paragraph', text: 'Pour toute question relative à ces mentions légales, contactez-nous à contact@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Pour toute question relative à ces mentions légales, contactez-nous à cinemax.app221@gmail.com.', muted: true },
         ],
       },
       {
@@ -111,7 +111,7 @@ export const legalDocuments = {
           { type: 'paragraph', text: 'Classification par âge : les œuvres sont classées selon des recommandations d’âge (Tous publics, 10+, 12+, 16+, Interdit aux moins de 18 ans). Ces classifications sont indicatives et visent à guider les parents dans leur rôle éducatif.' },
           { type: 'paragraph', text: 'Contrôle parental : nous encourageons les parents à utiliser les fonctionnalités de contrôle parental disponibles sur leurs appareils et navigateurs pour superviser l’accès des mineurs à notre plateforme.' },
           { type: 'paragraph', text: 'Inscription des mineurs : la création d’un compte par un mineur de moins de 13 ans nécessite le consentement explicite d’un parent ou d’un tuteur légal. En cas de doute sur l’âge de l’utilisateur, nous nous réservons le droit de demander une preuve d’identité ou de consentement parental.' },
-          { type: 'paragraph', text: 'Si vous estimez qu’un contenu inapproprié est accessible aux mineurs, signalez-le à contact@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Si vous estimez qu’un contenu inapproprié est accessible aux mineurs, signalez-le à cinemax.app221@gmail.com.', muted: true },
         ],
       },
       {
@@ -130,7 +130,7 @@ export const legalDocuments = {
               'Structure sémantique du code HTML pour les lecteurs d’écran.',
             ],
           },
-          { type: 'paragraph', text: 'Amélioration continue : nous travaillons continuellement à améliorer l’accessibilité de notre plateforme. Si vous rencontrez un obstacle ou avez des suggestions, contactez-nous à accessibilite@cinemax.local.' },
+          { type: 'paragraph', text: 'Amélioration continue : nous travaillons continuellement à améliorer l’accessibilité de notre plateforme. Si vous rencontrez un obstacle ou avez des suggestions, contactez-nous à cinemax.app221@gmail.com.' },
           { type: 'paragraph', text: 'Conformément à la réglementation en vigueur, nous nous engageons à atteindre un niveau d’accessibilité conforme aux références du Référentiel Général d’Amélioration de l’Accessibilité (RGAA).', muted: true },
         ],
       },
@@ -146,8 +146,8 @@ export const legalDocuments = {
         title: 'Responsable du traitement',
         blocks: [
           { type: 'paragraph', text: 'Responsable : CinéMax — Plateforme de diffusion vidéo à la demande.' },
-          { type: 'paragraph', text: 'Contact DPO : privacy@cinemax.local' },
-          { type: 'paragraph', text: 'Contact général : contact@cinemax.local' },
+          { type: 'paragraph', text: 'Contact DPO : cinemax.app221@gmail.com' },
+          { type: 'paragraph', text: 'Contact général : cinemax.app221@gmail.com' },
           { type: 'paragraph', text: 'La présente politique décrit quelles données personnelles nous collectons, pourquoi nous les traitons, comment nous les protégeons, avec qui nous les partageons, et quels sont vos droits. Elle s’applique à l’ensemble des services CinéMax, incluant le site web et l’application mobile.' },
         ],
       },
@@ -267,7 +267,7 @@ export const legalDocuments = {
             type: 'list',
             items: [
               'Depuis la page Mon Compte pour certaines actions (modification du profil, suppression du compte).',
-              'Par e-mail à privacy@cinemax.local pour les demandes plus complexes.',
+              'Par e-mail à cinemax.app221@gmail.com pour les demandes plus complexes.',
             ],
           },
           { type: 'paragraph', text: 'Nous nous engageons à traiter votre demande dans un délai de 30 jours maximum, et à vous fournir une réponse claire et motivée.' },
@@ -280,7 +280,7 @@ export const legalDocuments = {
         blocks: [
           { type: 'paragraph', text: 'CinéMax se réserve le droit de modifier la présente politique de confidentialité à tout moment pour refléter les évolutions du service, de la réglementation, ou de nos pratiques de traitement des données.' },
           { type: 'paragraph', text: 'La version applicable est celle publiée sur cette page à la date de votre consultation. En cas de modification substantielle, nous informerons les utilisateurs par e-mail ou par notification sur la Plateforme.' },
-          { type: 'paragraph', text: 'Pour toute question relative à cette politique, contactez-nous à privacy@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Pour toute question relative à cette politique, contactez-nous à cinemax.app221@gmail.com.', muted: true },
         ],
       },
       {
@@ -288,7 +288,7 @@ export const legalDocuments = {
         title: 'Protection des données des mineurs',
         blocks: [
           { type: 'paragraph', text: 'CinéMax s’engage à protéger particulièrement les données personnelles des mineurs. Nous savons que les enfants et adolescents peuvent être plus vulnérables en matière de protection de leurs données.' },
-          { type: 'paragraph', text: 'Collecte des données des mineurs : nous ne collectons pas sciemment les données personnelles de mineurs de moins de 13 ans sans le consentement d’un parent ou d’un tuteur légal. Si un parent ou tuteur estime que son enfant nous a fourni des données sans consentement, il peut nous contacter à privacy@cinemax.local pour demander la suppression de ces données.' },
+          { type: 'paragraph', text: 'Collecte des données des mineurs : nous ne collectons pas sciemment les données personnelles de mineurs de moins de 13 ans sans le consentement d’un parent ou d’un tuteur légal. Si un parent ou tuteur estime que son enfant nous a fourni des données sans consentement, il peut nous contacter à cinemax.app221@gmail.com pour demander la suppression de ces données.' },
           { type: 'paragraph', text: 'Mesures spécifiques : pour les comptes de mineurs, nous appliquons des paramètres de confidentialité renforcés par défaut, limitant le partage de données et les communications marketing.' },
         ],
       },
@@ -297,8 +297,8 @@ export const legalDocuments = {
         title: 'Accessibilité de la politique',
         blocks: [
           { type: 'paragraph', text: 'Cette politique de confidentialité est rédigée dans un langage clair et accessible. Si vous avez des difficultés à comprendre certains termes ou sections, n’hésitez pas à nous contacter.' },
-          { type: 'paragraph', text: 'Version simplifiée : une version simplifiée de cette politique est disponible sur demande à privacy@cinemax.local.' },
-          { type: 'paragraph', text: 'Si vous rencontrez un obstacle d’accessibilité, contactez-nous à accessibilite@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Version simplifiée : une version simplifiée de cette politique est disponible sur demande à cinemax.app221@gmail.com.' },
+          { type: 'paragraph', text: 'Si vous rencontrez un obstacle d’accessibilité, contactez-nous à cinemax.app221@gmail.com.', muted: true },
         ],
       },
     ],
@@ -377,7 +377,7 @@ export const legalDocuments = {
             type: 'list',
             ordered: true,
             items: [
-              'Signalement : adressez un avis complet à droits@cinemax.local en précisant le titre de l’œuvre, l’URL exacte du contenu, la nature de votre droit, et toute preuve de titularité.',
+              'Signalement : adressez un avis complet à cinemax.app221@gmail.com en précisant le titre de l’œuvre, l’URL exacte du contenu, la nature de votre droit, et toute preuve de titularité.',
               'Accusé de réception : vous recevrez un accusé de réception sous 24 heures ouvrées confirmant la prise en compte de votre signalement.',
               'Mesure conservatoire : désactivation immédiate du contenu contesté sous 48 heures maximum, à titre conservatoire, durant l’instruction du litige.',
               'Instruction : l’équipe juridique examinera votre demande et vous informera de la décision dans un délai de 15 jours ouvrés.',
@@ -467,7 +467,7 @@ export const legalDocuments = {
           { type: 'paragraph', text: 'Notification : en cas de modification substantielle, nous informerons les utilisateurs par e-mail ou par notification sur la Plateforme au moins 15 jours avant l’entrée en vigueur des nouvelles conditions.' },
           { type: 'paragraph', text: 'Droit applicable : les présentes CGU sont soumises au droit applicable dans le pays d’établissement de l’éditeur. En cas de litige, les parties s’engagent à rechercher en premier lieu une solution amiable.' },
           { type: 'paragraph', text: 'Médiation : à défaut de résolution amiable dans un délai de 60 jours, l’utilisateur peut recourir gratuitement à un médiateur de la consommation avant toute action en justice. Les tribunaux compétents seront ceux du ressort de l’éditeur.' },
-          { type: 'paragraph', text: 'Pour toute question relative à ces conditions, contactez-nous à contact@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Pour toute question relative à ces conditions, contactez-nous à cinemax.app221@gmail.com.', muted: true },
         ],
       },
       {
@@ -496,7 +496,7 @@ export const legalDocuments = {
               'Structure sémantique du code HTML pour les lecteurs d’écran.',
             ],
           },
-          { type: 'paragraph', text: 'Si vous rencontrez un obstacle d’accessibilité, contactez-nous à accessibilite@cinemax.local.', muted: true },
+          { type: 'paragraph', text: 'Si vous rencontrez un obstacle d’accessibilité, contactez-nous à cinemax.app221@gmail.com.', muted: true },
         ],
       },
     ],
