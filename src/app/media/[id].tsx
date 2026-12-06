@@ -30,13 +30,18 @@ import {
   PlaybackSeason,
 } from '@/types/media';
 import { Api, getBaseApiUrl, resolveApiUrl, toMediaSlug } from '@/services/api';
-import { cleanTitle, mergeMediaSources, normalizeMediaIndex } from '@/services/media.utils';
+import {
+  cleanTitle,
+  isVidzyUrl,
+  mergeMediaSources,
+  normalizeMediaIndex,
+  selectPreferredMediaSource,
+} from '@/services/media.utils';
 import { useAuth } from '@/context/AuthContext';
 import MediaComments from '@/components/MediaComments';
 import { colors } from '@/theme/theme';
 
 const { width } = Dimensions.get('window');
-const VIDZY_HOST = 'vidzy-org';
 
 /** Formatte un libellé de langue. */
 function formatLangLabel(lang: string): string {
@@ -94,6 +99,7 @@ export default function MediaDetailScreen() {
   const [sourcesLoading, setSourcesLoading] = useState(true);
   const [sourcesError, setSourcesError] = useState<string | null>(null);
   const [activeUrl, setActiveUrl] = useState<string | null>(null);
+  const [hasManuallySelectedSource, setHasManuallySelectedSource] = useState(false);
 
   // Sélecteurs de lecture
   const [selectedLang, setSelectedLang] = useState<string>('VF');
@@ -121,6 +127,7 @@ export default function MediaDetailScreen() {
       // Réinitialise les states pour éviter d'afficher les anciennes données
       setSources([]);
       setActiveUrl(null);
+      setHasManuallySelectedSource(false);
       setSourcesLoading(true);
       setSourcesError(null);
       setTmdbEpisodes([]);
@@ -216,8 +223,16 @@ export default function MediaDetailScreen() {
           }));
 
         if (resolved.length > 0) {
-          const initialSource =
+          const firstSource =
             resolved.find((source) => source.season !== null && source.episode !== null) ?? resolved[0];
+          const initialSource = selectPreferredMediaSource(
+            resolved.filter(
+              (source) =>
+                (source.lang || '').toLowerCase() === (firstSource.lang || '').toLowerCase() &&
+                source.season === firstSource.season &&
+                source.episode === firstSource.episode,
+            ),
+          ) ?? firstSource;
           return { sources: resolved, activeUrl: initialSource.url, error: null };
         }
       }
@@ -243,7 +258,7 @@ export default function MediaDetailScreen() {
     setSourcesError(result.error);
     setActiveUrl(result.activeUrl);
 
-    const first =
+    const first = result.sources.find((source) => source.url === result.activeUrl) ??
       result.sources.find((source) => source.season !== null && source.episode !== null) ??
       result.sources[0];
     if (first) {
@@ -403,11 +418,14 @@ export default function MediaDetailScreen() {
     );
   }, [tmdbEpisodes, tmdbEpisodesSeason, selectedSeason, availableEpisodes]);
 
-  // Source active : privilégie Vidzy, sinon la première
+  // Source active : reflète le lien choisi, sinon préfère un hébergeur alternatif à Vidzy.
   const activeSource = useMemo(() => {
-    const vidzy = episodeSources.find((s) => s.host === VIDZY_HOST);
-    return vidzy ?? episodeSources[0] ?? null;
-  }, [episodeSources]);
+    const active = episodeSources.find((source) => source.url === activeUrl);
+    return hasManuallySelectedSource && active
+      ? active
+      : selectPreferredMediaSource(episodeSources) ?? active ?? null;
+  }, [activeUrl, episodeSources, hasManuallySelectedSource]);
+  const effectiveActiveUrl = activeSource?.url ?? activeUrl;
 
   // Trouver les détails TMDB pour un épisode donné
   const getEpisodeDetails = useCallback(
@@ -444,15 +462,23 @@ export default function MediaDetailScreen() {
   };
 
   const handleSelectSource = (source: MediaSourceItem) => {
+    setHasManuallySelectedSource(true);
     setActiveUrl(source.url);
     setSourceMenuOpen(false);
   };
 
   const handleSelectLang = (lang: string) => {
+    setHasManuallySelectedSource(false);
     setSelectedLang(lang);
     const available = sources.filter((s) => (s.lang || 'VF') === lang);
     if (available.length > 0) {
-      const target = available[0];
+      const firstSource = available[0];
+      const target = selectPreferredMediaSource(
+        available.filter(
+          (source) =>
+            source.season === firstSource.season && source.episode === firstSource.episode,
+        ),
+      ) ?? firstSource;
       setSelectedSeason(target.season);
       setSelectedEpisode(target.episode);
       setActiveUrl(target.url);
@@ -461,8 +487,16 @@ export default function MediaDetailScreen() {
   };
 
   const handleSelectSeason = (season: number) => {
+    setHasManuallySelectedSource(false);
     setSelectedSeason(season);
-    const target = langSources.find((s) => s.season === season);
+    const firstSource = langSources.find((source) => source.season === season);
+    const target = firstSource
+      ? selectPreferredMediaSource(
+          langSources.filter(
+            (source) => source.season === season && source.episode === firstSource.episode,
+          ),
+        ) ?? firstSource
+      : null;
     if (target) {
       setSelectedEpisode(target.episode);
       setActiveUrl(target.url);
@@ -474,7 +508,8 @@ export default function MediaDetailScreen() {
   };
 
   const handleSelectEpisode = (ep: number) => {
-    const target = seasonSources.find((s) => s.episode === ep);
+    setHasManuallySelectedSource(false);
+    const target = selectPreferredMediaSource(seasonSources.filter((source) => source.episode === ep));
     if (target) {
       setSelectedEpisode(ep);
       setActiveUrl(target.url);
@@ -574,18 +609,22 @@ export default function MediaDetailScreen() {
                 <Text style={styles.fallbackBtnText}>Ouvrir le lecteur alternatif</Text>
               </TouchableOpacity>
             </View>
-          ) : activeUrl ? (
+          ) : effectiveActiveUrl ? (
             <>
               {/* WebView du lecteur */}
               <View style={styles.playerContainer}>
                 <WebView
-                  key={activeUrl}
+                  key={effectiveActiveUrl}
                   source={{
-                    uri: activeUrl,
-                    headers: {
-                      Referer: getBaseApiUrl(),
-                      Origin: getBaseApiUrl(),
-                    },
+                    uri: effectiveActiveUrl,
+                    ...(!isVidzyUrl(effectiveActiveUrl)
+                      ? {
+                          headers: {
+                            Referer: getBaseApiUrl(),
+                            Origin: getBaseApiUrl(),
+                          },
+                        }
+                      : {}),
                   }}
                   style={styles.webview}
                   originWhitelist={['*']}
@@ -743,7 +782,7 @@ export default function MediaDetailScreen() {
                     {sourceMenuOpen && (
                       <View style={styles.dropdown}>
                         {episodeSources.map((src, idx) => {
-                          const isActive = activeUrl === src.url;
+                          const isActive = effectiveActiveUrl === src.url;
                           return (
                             <TouchableOpacity
                               key={`${src.host}-${idx}`}

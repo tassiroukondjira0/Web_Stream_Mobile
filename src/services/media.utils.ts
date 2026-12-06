@@ -8,6 +8,26 @@ export function normalizeMediaIndex(value: unknown): number | null {
   return Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : null;
 }
 
+export function isVidzyUrl(rawUrl: string): boolean {
+  try {
+    const url = new URL(rawUrl);
+    const labels = url.hostname.toLowerCase().split('.');
+    return (
+      url.protocol === 'https:' &&
+      !url.username &&
+      !url.password &&
+      labels.length >= 2 &&
+      labels[labels.length - 2] === 'vidzy'
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function selectPreferredMediaSource(sources: MediaSourceItem[]): MediaSourceItem | null {
+  return sources.find((source) => !/vidzy/i.test(`${source.host} ${source.label}`)) ?? sources[0] ?? null;
+}
+
 export function mergeMediaSources(
   sources: MediaSourceItem[],
   additions: MediaSourceItem[],

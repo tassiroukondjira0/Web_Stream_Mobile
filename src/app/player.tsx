@@ -13,7 +13,13 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { WebView } from 'react-native-webview';
 import { ArrowLeft, BookOpen, Check, RefreshCw, Server, Volume2 } from 'lucide-react-native';
 import { Api, getBaseApiUrl, resolveApiUrl } from '@/services/api';
-import { cleanTitle, mergeMediaSources, normalizeMediaIndex } from '@/services/media.utils';
+import {
+  cleanTitle,
+  isVidzyUrl,
+  mergeMediaSources,
+  normalizeMediaIndex,
+  selectPreferredMediaSource,
+} from '@/services/media.utils';
 import { MediaSourceItem } from '@/types/media';
 
 const CHROME_USER_AGENT =
@@ -173,9 +179,17 @@ export default function PlayerScreen() {
     }
 
     if (resolved.length > 0) {
-      const initialSource = isSeries
+      const firstSource = isSeries
           ? resolved.find((source) => source.season !== null && source.episode !== null) ?? resolved[0]
           : resolved[0];
+      const initialSource = selectPreferredMediaSource(
+          resolved.filter(
+              (source) =>
+                  (source.lang || '').toLowerCase() === (firstSource.lang || '').toLowerCase() &&
+                  source.season === firstSource.season &&
+                  source.episode === firstSource.episode,
+          ),
+      ) ?? firstSource;
       return {
         sources: resolved,
         activeUrl: initialSource.url,
@@ -211,9 +225,10 @@ export default function PlayerScreen() {
     setError(useWebFallback ? null : result.error);
     setActiveUrl(result.activeUrl);
 
-    const first = isSeries
-        ? result.sources.find((source) => source.season !== null && source.episode !== null) ?? result.sources[0]
-        : result.sources[0];
+    const first = result.sources.find((source) => source.url === result.activeUrl) ??
+        (isSeries
+            ? result.sources.find((source) => source.season !== null && source.episode !== null) ?? result.sources[0]
+            : result.sources[0]);
 
     if (first) {
       setSelectedLang(first.lang || 'VF');
@@ -339,12 +354,16 @@ export default function PlayerScreen() {
   const webViewSource = useMemo(() => {
     if (!activeUrl) return null;
 
+    const headers = isVidzyUrl(activeUrl)
+      ? undefined
+      : {
+          Referer: getBaseApiUrl(),
+          Origin: getBaseApiUrl(),
+        };
+
     return {
       uri: activeUrl,
-      headers: {
-        Referer: getBaseApiUrl(),
-        Origin: getBaseApiUrl(),
-      },
+      ...(headers ? { headers } : {}),
     };
   }, [activeUrl]);
 
@@ -369,7 +388,12 @@ export default function PlayerScreen() {
     );
 
     if (available.length > 0) {
-      const target = available[0];
+      const firstSource = available[0];
+      const target = selectPreferredMediaSource(
+          available.filter(
+              (source) => source.season === firstSource.season && source.episode === firstSource.episode,
+          ),
+      ) ?? firstSource;
 
       setSelectedSeason(target.season);
       setSelectedEpisode(target.episode);
@@ -382,12 +406,45 @@ export default function PlayerScreen() {
   const handleSelectSeason = (season: number) => {
     setSelectedSeason(season);
 
-    const target = langSources.find((source) => source.season === season);
+    const firstSource = langSources.find((source) => source.season === season);
+    const target = firstSource
+        ? selectPreferredMediaSource(
+            langSources.filter(
+                (source) => source.season === season && source.episode === firstSource.episode,
+            ),
+        ) ?? firstSource
+        : null;
 
     if (target) {
       setSelectedEpisode(target.episode);
       setSelectedHost(target.host);
       setActiveUrl(target.url);
+    }
+
+    if (provider === 'TMDB' && isSeries && targetId && /^\d{1,10}$/.test(targetId)) {
+      void Api.getMediaPlayback({
+        tmdbId: targetId,
+        type: 'tv',
+        title: params.title || '',
+        season,
+      })
+        .then((playback) => {
+          const playbackSources = (playback.sources ?? [])
+            .filter((source) => typeof source.url === 'string' && source.url.trim().length > 0)
+            .map((source) => ({
+              ...source,
+              url: resolveApiUrl(source.url),
+              season: normalizeMediaIndex(source.season),
+              episode: normalizeMediaIndex(source.episode),
+            }));
+
+          if (playbackSources.length > 0) {
+            setSources((current) => mergeMediaSources(current, playbackSources));
+          }
+        })
+        .catch(() => {
+          // Les sources déjà chargées restent utilisables si les autres hébergeurs sont indisponibles.
+        });
     }
   };
 
@@ -401,7 +458,7 @@ export default function PlayerScreen() {
   const handleSelectEpisode = (episode: number) => {
     setSelectedEpisode(episode);
 
-    const target = seasonSources.find((source) => source.episode === episode);
+    const target = selectPreferredMediaSource(seasonSources.filter((source) => source.episode === episode));
 
     if (target) {
       setSelectedHost(target.host);
