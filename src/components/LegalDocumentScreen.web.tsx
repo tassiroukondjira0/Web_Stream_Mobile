@@ -3,7 +3,7 @@ import { Linking, StyleSheet, Text, TouchableOpacity } from 'react-native';
 import { InfoPageLayout } from '@/components/InfoPageLayout';
 import { colors } from '@/theme/theme';
 
-const SITE_URL = 'https://www.cinemax-stream.site';
+const SITE_URL = 'https://cinemax-stream.site';
 
 export function LegalDocumentScreen({ title, path }: { title: string; path: string }) {
   return (

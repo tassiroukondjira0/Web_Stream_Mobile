@@ -12,7 +12,7 @@ L'intégration AdMob utilise un module natif : **Expo Go ne peut pas afficher le
 ### 2. Configuration de l'API
 Le fichier `.env` est déjà configuré :
 ```env
-EXPO_PUBLIC_API_URL=https://www.cinemax-stream.site
+EXPO_PUBLIC_API_URL=https://cinemax-stream.site
 ```
 > Si vous testez avec votre serveur local Next.js :
 > - Sur **Android Emulator** : `http://10.0.2.2:3000`

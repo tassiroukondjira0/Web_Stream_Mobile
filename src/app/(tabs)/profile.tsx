@@ -39,7 +39,7 @@ import { useNotifications } from '@/context/NotificationContext';
 import { Api } from '@/services/api';
 import { colors } from '@/theme/theme';
 
-const SITE_URL = 'https://www.cinemax-stream.site';
+const SITE_URL = 'https://cinemax-stream.site';
 
 const FOOTER_LINK_GROUPS = [
   {

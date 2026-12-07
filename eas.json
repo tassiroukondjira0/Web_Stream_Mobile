@@ -27,7 +27,7 @@
       "environment": "production",
       "autoIncrement": true,
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://www.cinemax-stream.site",
+        "EXPO_PUBLIC_API_URL": "https://cinemax-stream.site",
         "BUMP_VERSION": "1",
         "ADMOB_REQUIRE_REAL_ANDROID_ID": "1"
       },

@@ -27,14 +27,26 @@ const TOKEN_KEY = 'cinemax_auth_token';
 const API_REQUEST_TIMEOUT_MS = 30_000;
 
 // URL par défaut si non configurée dans .env
-const DEFAULT_API_URL = 'https://www.cinemax-stream.site';
+const DEFAULT_API_URL = 'https://cinemax-stream.site';
+const LOCAL_DEVELOPMENT_API_URL_REGEX =
+  /^http:\/\/(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|10(?:\.\d{1,3}){3}|192\.168(?:\.\d{1,3}){2}|172\.(?:1[6-9]|2\d|3[01])(?:\.\d{1,3}){2})(?=[:/?#]|$)/i;
+const CINEMAX_INSECURE_URL_REGEX = /^http:\/\/(?:www\.)?cinemax-stream\.site(?=[:/?#]|$)/i;
 
 export function getBaseApiUrl(): string {
-  const envUrl = process.env.EXPO_PUBLIC_API_URL;
-  if (envUrl && envUrl.trim() !== '') {
-    return envUrl.replace(/\/+$/, '');
+  const envUrl = process.env.EXPO_PUBLIC_API_URL?.trim().replace(/\/+$/, '');
+  if (!envUrl) return DEFAULT_API_URL;
+  if (!/^https?:\/\/[^/\s?#]+(?:[/?#]|$)/i.test(envUrl)) {
+    throw new Error('EXPO_PUBLIC_API_URL doit être une URL http(s) valide.');
   }
-  return DEFAULT_API_URL;
+  const secureUrl = /^https:\/\//i.test(envUrl)
+    ? envUrl
+    : __DEV__ && LOCAL_DEVELOPMENT_API_URL_REGEX.test(envUrl)
+      ? envUrl
+      : envUrl.replace(/^http:/i, 'https:');
+  return secureUrl.replace(
+    /^https?:\/\/www\.cinemax-stream\.site(?=[:/?#]|$)/i,
+    'https://cinemax-stream.site',
+  );
 }
 
 const LOCAL_ORIGIN_REGEX = /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(:\d+)?(?=[/?#]|$)/i;
@@ -70,6 +82,10 @@ export function resolveApiUrl(rawUrl: string): string {
   // Origine locale renvoyée par le serveur → on la remplace par celle de l'API
   if (LOCAL_ORIGIN_REGEX.test(raw)) {
     return raw.replace(LOCAL_ORIGIN_REGEX, baseOrigin);
+  }
+
+  if (CINEMAX_INSECURE_URL_REGEX.test(raw)) {
+    return raw.replace(CINEMAX_INSECURE_URL_REGEX, 'https://cinemax-stream.site');
   }
 
   return raw;
