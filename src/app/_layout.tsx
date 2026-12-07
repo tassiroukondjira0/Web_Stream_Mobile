@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Alert } from 'react-native';
 import { DarkTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack, router } from 'expo-router';
@@ -10,6 +10,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { NotificationProvider } from '@/context/NotificationContext';
 import { Api } from '@/services/api';
 import AdMobAppOpen from '@/components/AdMobAppOpen';
+import StartupLogoAnimation from '@/components/StartupLogoAnimation';
 
 const LAST_BUILD_DATE_KEY = '@cinemax_last_build_date';
 
@@ -17,22 +18,24 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   const [isWakingServer, setIsWakingServer] = useState(true);
+  const [isStartupAnimationVisible, setIsStartupAnimationVisible] = useState(true);
+  const finishStartupAnimation = useCallback(() => setIsStartupAnimationVisible(false), []);
 
   // Réveiller le serveur Render au démarrage
   useEffect(() => {
     let cancelled = false;
     let woke = false;
+    SplashScreen.hideAsync().catch(() => {});
+
     const wakeUp = async () => {
       try {
         woke = await Api.wakeServer(1);
         if (!cancelled) {
           setIsWakingServer(false);
-          SplashScreen.hideAsync().catch(() => {});
         }
       } catch (e) {
         if (!cancelled) {
           setIsWakingServer(false);
-          SplashScreen.hideAsync().catch(() => {});
         }
         if (!woke) {
           console.warn('Le serveur Render n\'a pas répondu après plusieurs tentatives.');
@@ -175,7 +178,13 @@ export default function RootLayout() {
             />
             <Stack.Screen name="download" />
           </Stack>
-          <AdMobAppOpen isWakingServer={isWakingServer} />
+          <AdMobAppOpen isWakingServer={isWakingServer || isStartupAnimationVisible} />
+          {isStartupAnimationVisible && (
+            <StartupLogoAnimation
+              isWakingServer={isWakingServer}
+              onFinished={finishStartupAnimation}
+            />
+          )}
           </SafeAreaProvider>
         </ThemeProvider>
       </NotificationProvider>

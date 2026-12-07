@@ -17,14 +17,7 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="f93001ee-376e-45ef-8a66-b08da0dba8d9" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/.env" beforeDir="false" afterPath="$PROJECT_DIR$/.env" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/eas.json" beforeDir="false" afterPath="$PROJECT_DIR$/eas.json" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/(tabs)/profile.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/(tabs)/profile.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/profile/info.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/profile/info.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/LegalDocumentScreen.web.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/LegalDocumentScreen.web.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/services/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/api.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -38,7 +31,7 @@
     </persistenceIdMap>
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="1850" />
+    <option name="cachedIndexableFilesCount" value="1854" />
     <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
   </component>
   <component name="FormatOnSaveOptions">
@@ -235,7 +228,9 @@
       <workItem from="1796213499334" duration="54942000" />
       <workItem from="1796349353503" duration="2377000" />
       <workItem from="1796374175354" duration="3598000" />
-      <workItem from="1796417903179" duration="19825000" />
+      <workItem from="1796417903179" duration="22015000" />
+      <workItem from="1796592762546" duration="514000" />
+      <workItem from="1796650052281" duration="4440000" />
     </task>
     <servers />
   </component>
