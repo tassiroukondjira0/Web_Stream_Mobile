@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -6,61 +6,71 @@ import {
   TouchableOpacity,
   StyleSheet,
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
   Platform,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Lock, CheckCircle } from 'lucide-react-native';
+import { ArrowLeft, Lock, RefreshCw } from 'lucide-react-native';
 import { Api } from '@/services/api';
+import { savePasswordResetSession } from '@/services/auth.utils';
 
 export default function ResetPasswordScreen() {
   const router = useRouter();
-  const { email } = useLocalSearchParams<{ email: string }>();
+  const { email: emailParam } = useLocalSearchParams<{ email?: string }>();
+  const email = Array.isArray(emailParam) ? emailParam[0] : emailParam;
   const [code, setCode] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const attemptedCodeRef = useRef<string | null>(null);
 
-  const handleReset = async () => {
-    if (code.length < 4) {
-      Alert.alert('Erreur', 'Le code est trop court.');
-      return;
-    }
-    if (newPassword.length < 8) {
-      Alert.alert('Erreur', 'Le mot de passe doit contenir au moins 8 caractères avec 3 types différents (minuscules, majuscules, chiffres, symboles).');
-      return;
-    }
-    // Vérifier la complexité : au moins 3 types de caractères
-    let types = 0;
-    if (/[a-z]/.test(newPassword)) types++;
-    if (/[A-Z]/.test(newPassword)) types++;
-    if (/[0-9]/.test(newPassword)) types++;
-    if (/[^a-zA-Z0-9]/.test(newPassword)) types++;
-    if (types < 3) {
-      Alert.alert('Erreur', 'Le mot de passe doit contenir au moins 3 types de caractères différents (minuscules, majuscules, chiffres, symboles).');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      Alert.alert('Erreur', 'Les mots de passe ne correspondent pas.');
-      return;
-    }
+  useEffect(() => {
+    if (!email) router.replace('/forgot-password');
+  }, [email, router]);
 
+  const verifyCode = async (completeCode: string) => {
+    if (!email || !/^\d{6}$/.test(completeCode)) return;
     setLoading(true);
+    setError('');
+    setNotice('');
     try {
-      const res = await Api.resetPassword(email || '', code, newPassword);
-      if (res.success) {
-        setSuccess(true);
-        setTimeout(() => {
-          router.replace('/login');
-        }, 2000);
-      } else {
-        Alert.alert('Erreur', res.message || 'Code incorrect ou expiré.');
-      }
-    } catch (err: any) {
-      Alert.alert('Erreur', err.message || 'Code incorrect ou expiré.');
+      await Api.verifyPasswordResetCode(email, completeCode);
+      await savePasswordResetSession(email, completeCode);
+      router.replace('/new-password');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Code invalide ou expiré. Vérifiez le code reçu.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleCodeChange = (value: string) => {
+    const digits = value.replace(/\D/g, '').slice(0, 6);
+    setCode(digits);
+    setError('');
+    setNotice('');
+    if (digits.length < 6) {
+      attemptedCodeRef.current = null;
+      return;
+    }
+    if (attemptedCodeRef.current !== digits) {
+      attemptedCodeRef.current = digits;
+      void verifyCode(digits);
+    }
+  };
+
+  const handleResend = async () => {
+    if (!email || loading) return;
+    setLoading(true);
+    setError('');
+    try {
+      const response = await Api.forgotPassword(email);
+      setCode('');
+      attemptedCodeRef.current = null;
+      setNotice(response.message || 'Un nouveau code a été envoyé.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Impossible de renvoyer le code.');
     } finally {
       setLoading(false);
     }
@@ -81,79 +91,53 @@ export default function ResetPasswordScreen() {
         </View>
 
         <View style={styles.content}>
-          {success ? (
-            <>
-              <CheckCircle size={80} color="#22c55e" style={styles.icon} />
-              <Text style={styles.title}>Mot de passe changé !</Text>
-              <Text style={styles.subtitle}>
-                Votre mot de passe a été réinitialisé avec succès.
-              </Text>
-              <Text style={styles.hint}>Redirection vers la connexion...</Text>
-            </>
-          ) : (
-            <>
-              <Lock size={80} color="#7c3aed" style={styles.icon} />
-              <Text style={styles.title}>Nouveau mot de passe</Text>
-              <Text style={styles.subtitle}>
-                Entrez le code reçu à{'\n'}
-                <Text style={styles.emailText}>{email}</Text>
-              </Text>
+          <Lock size={72} color="#7c3aed" style={styles.icon} />
+          <Text style={styles.title}>Vérifiez votre code</Text>
+          <Text style={styles.subtitle}>
+            Saisissez les six chiffres envoyés à{'\n'}
+            <Text style={styles.emailText}>{email ? maskEmailAddress(email) : ''}</Text>
+          </Text>
 
-              <TextInput
-                style={styles.codeInput}
-                placeholder="XXXXXX"
-                placeholderTextColor="#71717a"
-                keyboardType="number-pad"
-                maxLength={6}
-                value={code}
-                onChangeText={setCode}
-                textAlign="center"
-              />
+          <TextInput
+            style={styles.codeInput}
+            placeholder="000000"
+            placeholderTextColor="#71717a"
+            keyboardType="number-pad"
+            textContentType="oneTimeCode"
+            autoComplete="sms-otp"
+            maxLength={6}
+            value={code}
+            onChangeText={handleCodeChange}
+            textAlign="center"
+            editable={!loading}
+            autoFocus
+            accessibilityLabel="Code de vérification à six chiffres"
+          />
 
-              <View style={styles.inputWrapper}>
-                <Lock color="#71717a" size={18} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Nouveau mot de passe"
-                  placeholderTextColor="#71717a"
-                  value={newPassword}
-                  onChangeText={setNewPassword}
-                  secureTextEntry
-                />
-              </View>
+          {loading ? <ActivityIndicator color="#a78bfa" style={styles.feedback} /> : null}
+          {error ? <Text style={styles.errorText} accessibilityRole="alert">{error}</Text> : null}
+          {notice ? <Text style={styles.noticeText}>{notice}</Text> : null}
 
-              <View style={styles.inputWrapper}>
-                <Lock color="#71717a" size={18} />
-                <TextInput
-                  style={styles.input}
-                  placeholder="Confirmer le mot de passe"
-                  placeholderTextColor="#71717a"
-                  value={confirmPassword}
-                  onChangeText={setConfirmPassword}
-                  secureTextEntry
-                />
-              </View>
-
-              <TouchableOpacity
-                style={[
-                  styles.submitBtn,
-                  (code.length !== 6 || !newPassword || newPassword !== confirmPassword) && styles.submitBtnDisabled,
-                ]}
-                onPress={handleReset}
-                disabled={loading || code.length !== 6 || !newPassword || newPassword !== confirmPassword}
-              >
-                {loading ? (
-                  <ActivityIndicator color="#fff" />
-                ) : (
-                  <Text style={styles.submitBtnText}>Réinitialiser</Text>
-                )}
-              </TouchableOpacity>
-            </>
-          )}
+          <TouchableOpacity
+            style={styles.resendButton}
+            onPress={handleResend}
+            disabled={loading}
+            activeOpacity={0.75}
+            accessibilityRole="button"
+          >
+            <RefreshCw size={15} color="#a78bfa" />
+            <Text style={styles.resendText}>Renvoyer le code</Text>
+          </TouchableOpacity>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
+}
+
+function maskEmailAddress(address: string) {
+  const [localPart, domain] = address.split('@');
+  if (!localPart || !domain) return address;
+  return `${localPart[0]}${'•'.repeat(Math.min(Math.max(localPart.length - 1, 3), 6))}@${domain}`;
 }
 
 const styles = StyleSheet.create({
@@ -209,10 +193,35 @@ const styles = StyleSheet.create({
     color: '#fafafa',
     fontWeight: '600',
   },
-  hint: {
-    fontSize: 14,
-    color: '#71717a',
+  feedback: {
     marginTop: 16,
+  },
+  errorText: {
+    color: '#f87171',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  noticeText: {
+    color: '#a78bfa',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  resendButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    marginTop: 22,
+    padding: 10,
+  },
+  resendText: {
+    color: '#a78bfa',
+    fontSize: 13,
+    fontWeight: '600',
   },
   codeInput: {
     width: '100%',
@@ -226,40 +235,5 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 8,
     marginBottom: 16,
-  },
-  inputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#18181b',
-    borderWidth: 1,
-    borderColor: '#27272a',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    height: 52,
-    gap: 10,
-    width: '100%',
-    marginBottom: 16,
-  },
-  input: {
-    flex: 1,
-    color: '#fafafa',
-    fontSize: 15,
-  },
-  submitBtn: {
-    width: '100%',
-    height: 52,
-    backgroundColor: '#7c3aed',
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  submitBtnDisabled: {
-    opacity: 0.5,
-  },
-  submitBtnText: {
-    color: '#fff',
-    fontSize: 16,
-    fontWeight: '600',
   },
 });

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   StyleSheet,
   Text,
@@ -127,7 +128,15 @@ export default function ContactScreen() {
           </TouchableOpacity>
           {feedback && <Text accessibilityRole={feedback.success ? 'text' : 'alert'} style={[styles.feedback, feedback.success ? styles.success : styles.error]}>{feedback.message}</Text>}
         </View>
-        <Text style={styles.support}>Vous pouvez aussi écrire au support : cinemax.app221@gmail.com</Text>
+        <Text style={styles.support}>Vous pouvez aussi écrire au support :</Text>
+        <TouchableOpacity
+          onPress={() => Linking.openURL('mailto:cinemax.app221@gmail.com').catch(() => {})}
+          activeOpacity={0.7}
+          accessibilityRole="link"
+          accessibilityLabel="Écrire au support par e-mail"
+        >
+          <Text style={styles.supportLink}>cinemax.app221@gmail.com</Text>
+        </TouchableOpacity>
       </InfoPageLayout>
     </KeyboardAvoidingView>
   );
@@ -222,5 +231,12 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     textAlign: 'center',
     marginTop: 18,
+  },
+  supportLink: {
+    color: colors.primaryLight,
+    fontSize: 12,
+    textAlign: 'center',
+    textDecorationLine: 'underline',
+    marginTop: 3,
   },
 });

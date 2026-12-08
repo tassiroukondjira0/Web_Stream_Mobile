@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { User } from '@/types/media';
 import { Api, getAuthToken } from '@/services/api';
+import { clearLocalNotifications, unregisterDeviceToken } from '@/services/notification.service';
 
 const USER_KEY = 'cinemax_user';
 
@@ -115,8 +116,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   const logout = async () => {
+    await unregisterDeviceToken();
     await Api.logout();
     await removeUser();
+    await clearLocalNotifications();
     setUser(null);
   };
 

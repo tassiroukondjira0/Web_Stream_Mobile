@@ -16,6 +16,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Eye, EyeOff, Lock } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { Api } from '@/services/api';
+import { colors } from '@/theme/theme';
 
 export default function ChangePasswordScreen() {
   const router = useRouter();
@@ -41,6 +42,16 @@ export default function ChangePasswordScreen() {
 
     if (newPassword.length < 8) {
       Alert.alert('Erreur', 'Le mot de passe doit contenir au moins 8 caractères avec 3 types différents (minuscules, majuscules, chiffres, symboles).');
+      return;
+    }
+
+    let characterTypes = 0;
+    if (/[a-z]/.test(newPassword)) characterTypes++;
+    if (/[A-Z]/.test(newPassword)) characterTypes++;
+    if (/[0-9]/.test(newPassword)) characterTypes++;
+    if (/[^a-zA-Z0-9]/.test(newPassword)) characterTypes++;
+    if (characterTypes < 3) {
+      Alert.alert('Erreur', 'Le mot de passe doit contenir au moins 3 types de caractères différents (minuscules, majuscules, chiffres, symboles).');
       return;
     }
 
@@ -163,6 +174,7 @@ export default function ChangePasswordScreen() {
             )}
           </TouchableOpacity>
         </View>
+        <Text style={styles.passwordHint}>Il doit être différent du mot de passe actuel et des cinq précédents.</Text>
 
         <Text style={styles.sectionTitle}>Confirmer le nouveau mot de passe</Text>
         <View style={styles.inputWrapper}>
@@ -249,6 +261,13 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     marginBottom: 8,
     marginTop: 16,
+  },
+  passwordHint: {
+    color: colors.textTertiary,
+    fontSize: 11,
+    lineHeight: 16,
+    marginTop: -7,
+    marginBottom: 13,
   },
   inputWrapper: {
     flexDirection: 'row',

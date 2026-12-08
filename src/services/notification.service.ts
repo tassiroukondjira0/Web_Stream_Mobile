@@ -1,7 +1,9 @@
 import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Platform } from 'react-native';
 import { AppNotification } from '@/types/media';
 import { getBaseApiUrl, getAuthToken } from '@/services/api';
 
@@ -46,6 +48,15 @@ export async function registerForPushNotificationsAsync(): Promise<string | null
 
   if (Device.isDevice) {
     try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Annonces CinéMax',
+          importance: AndroidImportance.DEFAULT,
+          vibrationPattern: [0, 250, 250, 250],
+          lightColor: '#7c3aed',
+        });
+      }
+
       const { status: existingStatus } = await Notifications.getPermissionsAsync();
       let finalStatus = existingStatus;
       if (existingStatus !== 'granted') {
@@ -121,32 +132,50 @@ export async function addNotification(notification: Omit<AppNotification, 'id' |
   await saveNotifications(notifications);
 }
 
-/** Marque une notification comme lue. */
-export async function markAsRead(id: string): Promise<void> {
-  const notifications = await loadNotifications();
-  const idx = notifications.findIndex((n) => n.id === id);
-  if (idx >= 0) {
-    notifications[idx].read = true;
-    await saveNotifications(notifications);
+async function updateServerNotifications(method: 'POST' | 'DELETE', id?: string): Promise<void> {
+  try {
+    const authToken = await getAuthToken();
+    if (!authToken) return;
+    const path = method === 'POST' ? '/api/notifications/read' : '/api/notifications';
+    const res = await fetch(`${getBaseApiUrl()}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${authToken}`,
+        'Content-Type': 'application/json',
+      },
+      ...(method === 'POST' || id ? { body: JSON.stringify(id ? { id } : {}) } : {}),
+    });
+    if (!res.ok) console.warn(`Mise à jour des notifications serveur impossible (HTTP ${res.status}).`);
+  } catch (e) {
+    console.warn('Mise à jour des notifications serveur impossible:', e);
   }
 }
 
-/** Marque toutes les notifications comme lues. */
-export async function markAllAsRead(): Promise<void> {
+/** Marque une notification ou toutes les notifications comme lues. */
+export async function markAsRead(id?: string): Promise<void> {
+  await updateServerNotifications('POST', id);
   const notifications = await loadNotifications();
-  notifications.forEach((n) => { n.read = true; });
+  notifications.forEach((notification) => {
+    if (!id || notification.id === id) notification.read = true;
+  });
   await saveNotifications(notifications);
 }
 
-/** Supprime une notification. */
+/** Supprime une notification du compte connecté. */
 export async function removeNotification(id: string): Promise<void> {
+  await updateServerNotifications('DELETE', id);
   const notifications = await loadNotifications();
-  const filtered = notifications.filter((n) => n.id !== id);
-  await saveNotifications(filtered);
+  await saveNotifications(notifications.filter((notification) => notification.id !== id));
 }
 
-/** Vide toutes les notifications. */
+/** Supprime les notifications du compte connecté. */
 export async function clearAllNotifications(): Promise<void> {
+  await updateServerNotifications('DELETE');
+  await clearLocalNotifications();
+}
+
+/** Vide uniquement le cache local, notamment lors de la déconnexion. */
+export async function clearLocalNotifications(): Promise<void> {
   await AsyncStorage.removeItem(NOTIFICATIONS_KEY);
 }
 
@@ -164,17 +193,32 @@ export async function registerDeviceToken(token: string): Promise<void> {
   try {
     const baseUrl = getBaseApiUrl();
     const authToken = await getAuthToken();
+    if (!authToken) return;
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`;
-    }
-    await fetch(`${baseUrl}/api/push-token`, {
+    headers['Authorization'] = `Bearer ${authToken}`;
+    const response = await fetch(`${baseUrl}/api/push-token`, {
       method: 'POST',
       headers,
       body: JSON.stringify({ token }),
     });
+    if (!response.ok) console.warn(`Enregistrement du token push refusé (HTTP ${response.status}).`);
   } catch (e) {
     console.warn('Impossible d\'enregistrer le token device sur le serveur:', e);
+  }
+}
+
+/** Dissocie le token push du compte avant la déconnexion. */
+export async function unregisterDeviceToken(): Promise<void> {
+  try {
+    const authToken = await getAuthToken();
+    if (!authToken) return;
+    const response = await fetch(`${getBaseApiUrl()}/api/push-token`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${authToken}` },
+    });
+    if (!response.ok) console.warn(`Dissociation du token push refusée (HTTP ${response.status}).`);
+  } catch (e) {
+    console.warn('Impossible de dissocier le token push du compte:', e);
   }
 }
 
@@ -189,39 +233,51 @@ export async function fetchServerNotifications(): Promise<AppNotification[]> {
   try {
     const baseUrl = getBaseApiUrl();
     const authToken = await getAuthToken();
+    if (!authToken) return loadNotifications();
     const headers: Record<string, string> = {};
-    if (authToken) {
-      headers['Authorization'] = `Bearer ${authToken}`;
-    }
+    headers['Authorization'] = `Bearer ${authToken}`;
     const res = await fetch(`${baseUrl}/api/notifications`, { headers });
     if (res.ok) {
       const data = await res.json();
-      // Le backend retourne { notifications: [...], unread: number }
       const serverNotifications = Array.isArray(data.notifications) ? data.notifications : [];
-      if (serverNotifications.length > 0) {
-        const existing = await loadNotifications();
-        const existingIds = new Set(existing.map((n) => n.id));
-        const newOnes: AppNotification[] = serverNotifications
-          .filter((n: any) => !existingIds.has(n.id))
-          .map((n: any) => ({
-            id: n.id || Date.now().toString() + Math.random().toString(36).slice(2, 9),
-            title: n.title || 'Annonce',
-            // Backend: `message` → Mobile: `body`
-            body: n.message || '',
-            // Backend: `createdAt` → Mobile: `date`
-            date: n.createdAt || new Date().toISOString(),
-            read: Boolean(n.read),
-            data: n.link ? { link: n.link } : undefined,
-          }));
-        if (newOnes.length > 0) {
-          const allNotifs = [...newOnes, ...existing];
-          await saveNotifications(allNotifs);
-          return allNotifs;
-        }
-      }
+      const notifications: AppNotification[] = serverNotifications.map((notification: any) => ({
+        id: notification.id,
+        title: notification.title || 'Annonce',
+        body: notification.message || '',
+        date: notification.createdAt || new Date().toISOString(),
+        read: Boolean(notification.read),
+        data: notification.link ? { link: notification.link } : undefined,
+      }));
+      await saveNotifications(notifications);
+      return notifications;
     }
   } catch (e) {
     console.warn('Polling notifications serveur:', e);
   }
   return loadNotifications();
+}
+
+export interface NotificationSocketCredentials {
+  socketUrl: string;
+  ticket: string;
+}
+
+export async function fetchNotificationSocketCredentials(): Promise<NotificationSocketCredentials | null> {
+  const authToken = await getAuthToken();
+  if (!authToken) return null;
+
+  const response = await fetch(`${getBaseApiUrl()}/api/notifications/socket-token`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${authToken}`,
+      'Content-Type': 'application/json',
+    },
+  });
+  if (!response.ok) throw new Error(`Ticket WebSocket indisponible (HTTP ${response.status}).`);
+
+  const credentials = await response.json() as Partial<NotificationSocketCredentials>;
+  if (typeof credentials.socketUrl !== 'string' || typeof credentials.ticket !== 'string') {
+    throw new Error('Réponse WebSocket invalide.');
+  }
+  return { socketUrl: credentials.socketUrl, ticket: credentials.ticket };
 }

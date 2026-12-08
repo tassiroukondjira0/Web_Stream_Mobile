@@ -36,6 +36,8 @@ import {
 } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { useNotifications } from '@/context/NotificationContext';
+import { usePrivacyConsent } from '@/context/PrivacyConsentContext';
+import AdMobPrivacyOptionsButton from '@/components/AdMobPrivacyOptionsButton';
 import { Api } from '@/services/api';
 import { colors } from '@/theme/theme';
 
@@ -112,6 +114,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, isAuthenticated, logout } = useAuth();
   const { unreadCount } = useNotifications();
+  const { openPreferences, hasResolvedConsent } = usePrivacyConsent();
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN';
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterConsent, setNewsletterConsent] = useState(false);
@@ -391,6 +394,18 @@ export default function ProfileScreen() {
             </Text>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={[styles.menuItem, { marginHorizontal: 16 }]}
+          onPress={openPreferences}
+          activeOpacity={0.7}
+          accessibilityRole="button"
+        >
+          <ShieldCheck color={colors.primary} size={20} />
+          <Text style={styles.menuItemText}>Préférences de confidentialité</Text>
+          <ChevronRight color={colors.textTertiary} size={16} />
+        </TouchableOpacity>
+        {hasResolvedConsent ? <AdMobPrivacyOptionsButton /> : null}
 
         {isAuthenticated && <View style={styles.siteFooter}>
           <View style={styles.footerHero}>

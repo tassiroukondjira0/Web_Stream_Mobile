@@ -14,7 +14,7 @@ import {
 import { Picker } from '@react-native-picker/picker';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { ArrowLeft, Check, Lock, LogOut, Mail, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
+import { ArrowLeft, Check, Eye, EyeOff, Lock, LogOut, Mail, MapPin, Phone, User as UserIcon } from 'lucide-react-native';
 import { useAuth } from '@/context/AuthContext';
 import { saveTempPassword, clearTempPassword } from '@/services/auth.utils';
 
@@ -97,6 +97,7 @@ export default function LoginScreen() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [country, setCountry] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -319,7 +320,7 @@ export default function LoginScreen() {
           // Connecté
           <View style={styles.profileCard}>
             <View style={styles.avatarCircle}>
-              <UserIcon color="#e50914" size={36} />
+              <UserIcon color="#a78bfa" size={36} />
             </View>
             <Text style={styles.userName}>{user.name}</Text>
             <Text style={styles.userEmail}>{user.email}</Text>
@@ -396,8 +397,16 @@ export default function LoginScreen() {
                   placeholderTextColor="#71717a"
                   value={password}
                   onChangeText={setPassword}
-                  secureTextEntry
+                  secureTextEntry={!showPassword}
                 />
+                <TouchableOpacity
+                  onPress={() => setShowPassword((visible) => !visible)}
+                  activeOpacity={0.7}
+                  accessibilityRole="button"
+                  accessibilityLabel={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                >
+                  {showPassword ? <EyeOff color="#71717a" size={18} /> : <Eye color="#71717a" size={18} />}
+                </TouchableOpacity>
               </View>
             </View>
 

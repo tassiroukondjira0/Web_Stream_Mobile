@@ -1,17 +1,18 @@
-import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { AppState } from 'react-native';
 import { AppNotification } from '@/types/media';
 import * as Notifications from 'expo-notifications';
+import { router } from 'expo-router';
+import { useAuth } from '@/context/AuthContext';
 import {
-  getNotifications,
-  addNotification,
   markAsRead,
-  markAllAsRead,
   removeNotification,
   clearAllNotifications,
   getUnreadCount,
   registerForPushNotificationsAsync,
   registerDeviceToken,
   fetchServerNotifications,
+  fetchNotificationSocketCredentials,
 } from '@/services/notification.service';
 
 interface NotificationContextType {
@@ -25,124 +26,226 @@ interface NotificationContextType {
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
+const NOTIFICATION_FALLBACK_POLL_INTERVAL_MS = 60000;
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState<number>(0);
-
-  const loadNotifications = useCallback(async () => {
-    const [notifs, count] = await Promise.all([
-      getNotifications(),
-      getUnreadCount(),
-    ]);
-    setNotifications(notifs);
-    setUnreadCount(count);
-  }, []);
+  const [notificationsOwnerId, setNotificationsOwnerId] = useState<string | null>(null);
+  const { user, isLoading: authLoading } = useAuth();
+  const userId = user && user.id !== 'unknown' ? user.id : null;
 
   const refreshNotifications = useCallback(async () => {
+    if (!userId) return;
     const notifs = await fetchServerNotifications();
     const count = await getUnreadCount();
     setNotifications(notifs);
     setUnreadCount(count);
-  }, []);
+    setNotificationsOwnerId(userId);
+  }, [userId]);
 
-  const initialLoad = useRef(true);
-
-  // Charger les notifications au démarrage + récupérer la dernière notification tapée
   useEffect(() => {
-    if (initialLoad.current) {
-      initialLoad.current = false;
-      (async () => {
-        // Récupère la dernière notification sur laquelle l'utilisateur a appuyé
-        // (cas où l'app était fermée et l'utilisateur a tapé une notification)
-        const lastResponse = await Notifications.getLastNotificationResponseAsync();
-        if (lastResponse?.notification) {
-          const { title, body, data } = lastResponse.notification.request.content;
-          await addNotification({
-            title: title || 'Annonce CinéMax',
-            body: body || '',
-            data: data as Record<string, string> | undefined,
-          });
-        }
-        // Rafraîchir depuis le serveur pour synchroniser les notifications
-        await fetchServerNotifications();
-        await loadNotifications();
-      })();
-    }
-  }, [loadNotifications]);
+    if (authLoading) return;
+    if (!userId) return;
 
-  // S'inscrire aux push notifications au démarrage
-  useEffect(() => {
-    let subscribed = true;
-    (async () => {
-      const token = await registerForPushNotificationsAsync();
-      if (subscribed && token) {
-        await registerDeviceToken(token);
-      }
-    })();
+    let active = true;
+    void registerForPushNotificationsAsync()
+      .then((token) => {
+        if (active && token) return registerDeviceToken(token);
+      })
+      .catch((error) => console.warn('Inscription push impossible:', error));
+
     return () => {
-      subscribed = false;
+      active = false;
     };
-  }, []);
+  }, [authLoading, userId, refreshNotifications]);
 
-  // Écouter les notifications push entrantes (app en premier plan)
   useEffect(() => {
-    const subscription = Notifications.addNotificationReceivedListener((notification) => {
-      const { title, body, data } = notification.request.content;
-      addNotification({
-        title: title || 'Annonce CinéMax',
-        body: body || '',
-        data: data as Record<string, string> | undefined,
-      });
-      loadNotifications();
+    if (authLoading || !userId) return;
+    let active = true;
+    let handledResponseId: string | null = null;
+    const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
+      const responseId = response.notification.request.identifier;
+      if (handledResponseId === responseId) return;
+      handledResponseId = responseId;
+      setTimeout(() => {
+        if (handledResponseId === responseId) handledResponseId = null;
+      }, 1000);
+
+      const data = response.notification.request.content.data;
+      const notificationId = typeof data?.notificationId === 'string' ? data.notificationId : null;
+      if (notificationId) {
+        void markAsRead(notificationId).then(refreshNotifications);
+        router.push({ pathname: '/notifications', params: { notificationId } });
+      } else {
+        router.push('/notifications');
+        void refreshNotifications();
+      }
+      void Notifications.clearLastNotificationResponseAsync().catch(() => {});
+    };
+    const subscription = Notifications.addNotificationReceivedListener(() => {
+      void refreshNotifications();
     });
 
-    // Écouter quand l'utilisateur appuie sur une notification
-    const responseSubscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      const { title, body, data } = response.notification.request.content;
-      // Ajouter la notification si elle n'existe pas déjà (cas arrière-plan)
-      addNotification({
-        title: title || 'Annonce CinéMax',
-        body: body || '',
-        data: data as Record<string, string> | undefined,
-      });
-      // Marquer comme lue
-      const notifId = response.notification.request.identifier;
-      markAsRead(notifId);
-      loadNotifications();
-    });
+    const responseSubscription = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (active && response) handleNotificationResponse(response);
+      })
+      .catch((error) => console.warn('Lecture de la notification ouverte impossible:', error));
 
     return () => {
+      active = false;
       subscription.remove();
       responseSubscription.remove();
     };
-  }, [loadNotifications]);
+  }, [authLoading, userId, refreshNotifications]);
+
+  useEffect(() => {
+    if (authLoading || !userId) return;
+    let isForeground = AppState.currentState !== 'background' && AppState.currentState !== 'inactive';
+    let socket: WebSocket | null = null;
+    let reconnectTimeout: ReturnType<typeof setTimeout> | null = null;
+    let fallbackInterval: ReturnType<typeof setInterval> | null = null;
+    let reconnectAttempt = 0;
+    let socketReady = false;
+    let disposed = false;
+    let connecting = false;
+
+    const stopFallback = () => {
+      if (!fallbackInterval) return;
+      clearInterval(fallbackInterval);
+      fallbackInterval = null;
+    };
+    const startFallback = () => {
+      if (fallbackInterval || disposed || !isForeground) return;
+      fallbackInterval = setInterval(() => void refreshNotifications(), NOTIFICATION_FALLBACK_POLL_INTERVAL_MS);
+    };
+    const scheduleReconnect = () => {
+      if (disposed || !isForeground || reconnectTimeout) return;
+      const delay = Math.min(30000, 1000 * 2 ** Math.min(reconnectAttempt, 5));
+      reconnectAttempt += 1;
+      reconnectTimeout = setTimeout(() => {
+        reconnectTimeout = null;
+        void connect();
+      }, delay + Math.random() * 500);
+    };
+    const connect = async () => {
+      if (disposed || !isForeground || connecting || socket) return;
+      connecting = true;
+      try {
+        const credentials = await fetchNotificationSocketCredentials();
+        if (!credentials) {
+          startFallback();
+          scheduleReconnect();
+          return;
+        }
+        if (disposed || !isForeground) return;
+
+        const client = new WebSocket(credentials.socketUrl);
+        socket = client;
+        client.onopen = () => {
+          if (disposed || !isForeground) {
+            client.close();
+            return;
+          }
+          client.send(JSON.stringify({ type: 'authenticate', ticket: credentials.ticket }));
+        };
+        client.onmessage = (event) => {
+          try {
+            const payload = JSON.parse(String(event.data)) as { type?: string };
+            if (payload.type === 'ready') {
+              socketReady = true;
+              reconnectAttempt = 0;
+              stopFallback();
+              void refreshNotifications();
+            } else if (payload.type === 'notifications.updated' && socketReady) {
+              void refreshNotifications();
+            }
+          } catch {
+            // Ignore malformed socket messages.
+          }
+        };
+        client.onerror = () => client.close();
+        client.onclose = () => {
+          if (socket === client) socket = null;
+          socketReady = false;
+          startFallback();
+          scheduleReconnect();
+        };
+      } catch {
+        startFallback();
+        scheduleReconnect();
+      } finally {
+        connecting = false;
+      }
+    };
+    const startConnection = () => {
+      if (isForeground) return;
+      isForeground = true;
+      void refreshNotifications();
+      startFallback();
+      void connect();
+    };
+    const stopConnection = () => {
+      isForeground = false;
+      socketReady = false;
+      stopFallback();
+      if (reconnectTimeout) {
+        clearTimeout(reconnectTimeout);
+        reconnectTimeout = null;
+      }
+      const currentSocket = socket;
+      socket = null;
+      currentSocket?.close();
+    };
+
+    const initialRefreshTimeout = setTimeout(() => {
+      if (isForeground && !disposed) void refreshNotifications();
+    }, 0);
+    if (isForeground) {
+      startFallback();
+      void connect();
+    }
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') startConnection();
+      else stopConnection();
+    });
+    return () => {
+      disposed = true;
+      clearTimeout(initialRefreshTimeout);
+      stopConnection();
+      subscription.remove();
+    };
+  }, [authLoading, userId, refreshNotifications]);
 
   const handleMarkAsRead = useCallback(async (id: string) => {
     await markAsRead(id);
-    await loadNotifications();
-  }, [loadNotifications]);
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   const handleMarkAllAsRead = useCallback(async () => {
-    await markAllAsRead();
-    await loadNotifications();
-  }, [loadNotifications]);
+    await markAsRead();
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   const handleRemoveNotification = useCallback(async (id: string) => {
     await removeNotification(id);
-    await loadNotifications();
-  }, [loadNotifications]);
+    await refreshNotifications();
+  }, [refreshNotifications]);
 
   const handleClearAll = useCallback(async () => {
     await clearAllNotifications();
-    await loadNotifications();
-  }, [loadNotifications]);
+    await refreshNotifications();
+  }, [refreshNotifications]);
+
+  const hasNotificationsForCurrentUser = userId !== null && notificationsOwnerId === userId;
 
   return (
     <NotificationContext.Provider
       value={{
-        notifications,
-        unreadCount,
+        notifications: hasNotificationsForCurrentUser ? notifications : [],
+        unreadCount: hasNotificationsForCurrentUser ? unreadCount : 0,
         refreshNotifications,
         handleMarkAsRead,
         handleMarkAllAsRead,

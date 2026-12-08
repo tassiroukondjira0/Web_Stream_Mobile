@@ -486,6 +486,15 @@ export const Api = {
     });
   },
 
+  async trackPageView(path: string): Promise<{ success: boolean; skipped?: boolean }> {
+    const consent = encodeURIComponent(JSON.stringify({ version: 1, analytics: true, advertising: false }));
+    return request<{ success: boolean; skipped?: boolean }>('/api/track', {
+      method: 'POST',
+      headers: { Cookie: `cinemax_consent=${consent}` },
+      body: JSON.stringify({ path }),
+    });
+  },
+
   // Récupération du synopsis depuis TMDB par titre
   async getMediaOverview(title: string): Promise<{ overview: string | null }> {
     const encoded = encodeURIComponent(title);
@@ -519,6 +528,13 @@ export const Api = {
     return request<{ success: boolean; message: string }>('/api/auth/reset-password', {
       method: 'POST',
       body: JSON.stringify({ email, code, newPassword }),
+    });
+  },
+
+  async verifyPasswordResetCode(email: string, code: string): Promise<{ success: boolean; message?: string }> {
+    return request<{ success: boolean; message?: string }>('/api/auth/reset-password/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email, code }),
     });
   },
 

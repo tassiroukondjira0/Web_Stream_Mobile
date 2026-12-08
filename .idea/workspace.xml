@@ -17,12 +17,24 @@
   </component>
   <component name="ChangeListManager">
     <list default="true" id="f93001ee-376e-45ef-8a66-b08da0dba8d9" name="Changes" comment="">
-      <change beforePath="$PROJECT_DIR$/README.md" beforeDir="false" afterPath="$PROJECT_DIR$/README.md" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/eas.json" beforeDir="false" afterPath="$PROJECT_DIR$/eas.json" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/app/(tabs)/profile.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/(tabs)/profile.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/app/profile/info.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/profile/info.tsx" afterDir="false" />
-      <change beforePath="$PROJECT_DIR$/src/components/LegalDocumentScreen.web.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/LegalDocumentScreen.web.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/_layout.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/_layout.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/admin/dashboard.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/admin/dashboard.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/change-password.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/change-password.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/contact.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/contact.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/login.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/login.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/notifications.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/notifications.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/reset-password.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/reset-password.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/AdMobAppOpen.native.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/AdMobAppOpen.native.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/components/AdMobBanner.native.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/components/AdMobBanner.native.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/context/AuthContext.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/context/AuthContext.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/context/NotificationContext.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/context/NotificationContext.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/data/legal-documents.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/data/legal-documents.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/ads.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/ads.ts" afterDir="false" />
       <change beforePath="$PROJECT_DIR$/src/services/api.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/api.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/auth.utils.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/auth.utils.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/services/notification.service.ts" beforeDir="false" afterPath="$PROJECT_DIR$/src/services/notification.service.ts" afterDir="false" />
     </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
@@ -36,7 +48,7 @@
     </persistenceIdMap>
   </component>
   <component name="EmbeddingIndexingInfo">
-    <option name="cachedIndexableFilesCount" value="1854" />
+    <option name="cachedIndexableFilesCount" value="1860" />
     <option name="fileBasedEmbeddingIndicesEnabled" value="true" />
   </component>
   <component name="FormatOnSaveOptions">
@@ -55,23 +67,23 @@
   </component>
   <component name="NextEditCompletionFeaturesState">
     <decayedCancelled>
-      <entry key="MS100" value="1.0000000013079913" />
-      <entry key="MS500" value="1.0170403513965987" />
-      <entry key="S2" value="1.5318796497464922" />
-      <entry key="S5" value="2.6229969268766338" />
-      <entry key="S10" value="3.716886122503378" />
-      <entry key="S30" value="5.036930082006922" />
-      <entry key="S60" value="5.492536306988237" />
-      <entry key="M2" value="5.9401830094166845" />
-      <entry key="M5" value="10.617139833268864" />
-      <entry key="M10" value="23.120980235052635" />
-      <entry key="M15" value="34.5247397035439" />
-      <entry key="M30" value="60.43217636945024" />
-      <entry key="H1" value="92.12521217578158" />
-      <entry key="H2" value="127.83413332534221" />
-      <entry key="H4" value="164.48916016115197" />
-      <entry key="D1" value="535.4834976612317" />
-      <entry key="W1" value="3095.6001625994923" />
+      <entry key="MS100" value="1.0" />
+      <entry key="MS500" value="1.0000379905467858" />
+      <entry key="S2" value="1.0792422725221915" />
+      <entry key="S5" value="1.5032973605330846" />
+      <entry key="S10" value="2.635000754661197" />
+      <entry key="S30" value="6.130229634678453" />
+      <entry key="S60" value="8.118573636671538" />
+      <entry key="M2" value="9.571952010091678" />
+      <entry key="M5" value="11.70344562628384" />
+      <entry key="M10" value="14.488641161073781" />
+      <entry key="M15" value="16.819928056783937" />
+      <entry key="M30" value="22.034512044206473" />
+      <entry key="H1" value="31.980640461105455" />
+      <entry key="H2" value="51.03454042899489" />
+      <entry key="H4" value="97.52357577044368" />
+      <entry key="D1" value="641.5577970846389" />
+      <entry key="W1" value="3321.2800052890425" />
     </decayedCancelled>
     <decayedSelected>
       <entry key="MS100" value="0.0" />
@@ -80,36 +92,36 @@
       <entry key="S5" value="0.0" />
       <entry key="S10" value="0.0" />
       <entry key="S30" value="0.0" />
-      <entry key="S60" value="0.0" />
-      <entry key="M2" value="4.5464586456294876E-294" />
-      <entry key="M5" value="4.6033002012080905E-118" />
-      <entry key="M10" value="2.1455302843838146E-59" />
-      <entry key="M15" value="7.721288254283952E-40" />
-      <entry key="M30" value="2.7787206146505595E-20" />
-      <entry key="H1" value="1.6669494937583577E-10" />
-      <entry key="H2" value="1.2911091985875411E-5" />
-      <entry key="H4" value="0.003600416179180509" />
-      <entry key="D1" value="0.558284354037893" />
-      <entry key="W1" value="2.5697075631308164" />
+      <entry key="S60" value="1.97E-321" />
+      <entry key="M2" value="4.43455685571174E-161" />
+      <entry key="M5" value="7.223373822441705E-65" />
+      <entry key="M10" value="8.499043371134028E-33" />
+      <entry key="M15" value="4.1646645898458915E-22" />
+      <entry key="M30" value="2.04075098673157E-11" />
+      <entry key="H1" value="4.517467196110539E-6" />
+      <entry key="H2" value="0.002125441691854874" />
+      <entry key="H4" value="0.0461935901863504" />
+      <entry key="D1" value="0.9013384581479897" />
+      <entry key="W1" value="3.2837121443839314" />
     </decayedSelected>
     <decayedShown>
-      <entry key="MS100" value="0.7578582842885662" />
-      <entry key="MS500" value="0.9623172448582863" />
-      <entry key="S2" value="1.5112832840597274" />
-      <entry key="S5" value="2.602871412787139" />
-      <entry key="S10" value="3.6981634899904505" />
-      <entry key="S30" value="5.0266439338086375" />
-      <entry key="S60" value="5.486655989665447" />
-      <entry key="M2" value="5.93698864583651" />
-      <entry key="M5" value="10.615498303584173" />
-      <entry key="M10" value="23.119730316951674" />
-      <entry key="M15" value="34.52361066387168" />
-      <entry key="M30" value="60.43120112832731" />
-      <entry key="H1" value="92.12441387977982" />
-      <entry key="H2" value="127.83355584581929" />
-      <entry key="H4" value="164.49235939027776" />
-      <entry key="D1" value="536.0412657107987" />
-      <entry key="W1" value="3098.1694084273327" />
+      <entry key="MS100" value="0.8293195458144417" />
+      <entry key="MS500" value="0.9632988457134338" />
+      <entry key="S2" value="1.069380686727666" />
+      <entry key="S5" value="1.4979515513499726" />
+      <entry key="S10" value="2.6293511819744273" />
+      <entry key="S30" value="6.124229084390507" />
+      <entry key="S60" value="8.114262759983314" />
+      <entry key="M2" value="9.569311277562868" />
+      <entry key="M5" value="11.702136021140973" />
+      <entry key="M10" value="14.487838227796143" />
+      <entry key="M15" value="16.819312054836935" />
+      <entry key="M30" value="22.03411483556934" />
+      <entry key="H1" value="31.98036453678955" />
+      <entry key="H2" value="51.036341867544444" />
+      <entry key="H4" value="97.56874505415523" />
+      <entry key="D1" value="642.4574087778905" />
+      <entry key="W1" value="3324.5629907258012" />
     </decayedShown>
   </component>
   <component name="PackageJsonUpdateNotifier">
@@ -123,8 +135,7 @@
   <component name="ProjectSessionTemplates">
     <option name="panelTemplate">
       <template>
-        <option name="ensembleEnabled" value="true" />
-        <option name="ensembleTierId" value="balance" />
+        <option name="fusionEnabled" value="false" />
         <option name="modeId" value="Agent" />
         <option name="model">
           <model>
@@ -165,7 +176,7 @@
     &quot;python.packages.toolwindow.project.migrated.to.right.top.v2&quot;: &quot;true&quot;,
     &quot;settings.editor.selected.configurable&quot;: &quot;settings.sync&quot;,
     &quot;to.speed.mode.migration.done&quot;: &quot;true&quot;,
-    &quot;ts.external.directory.path&quot;: &quot;C:\\Users\\USER\\Downloads\\Web_Stream_Mobile\\node_modules\\typescript\\lib&quot;
+    &quot;ts.external.directory.path&quot;: &quot;C:\\Web_Stream_Mobile\\node_modules\\typescript\\lib&quot;
   }
 }</component>
   <component name="RunManager">
@@ -236,7 +247,8 @@
       <workItem from="1796417903179" duration="22015000" />
       <workItem from="1796592762546" duration="514000" />
       <workItem from="1796650052281" duration="4440000" />
-      <workItem from="1796667129565" duration="5593000" />
+      <workItem from="1796667129565" duration="17928000" />
+      <workItem from="1796692519139" duration="19455000" />
     </task>
     <servers />
   </component>

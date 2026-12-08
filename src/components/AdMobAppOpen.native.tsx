@@ -4,6 +4,7 @@ import { useSegments } from 'expo-router';
 import { Platform } from 'react-native';
 import { TestIds, useAppOpenAdManager } from 'react-native-google-mobile-ads';
 import { useAuth } from '@/context/AuthContext';
+import { usePrivacyConsent } from '@/context/PrivacyConsentContext';
 import { initializeAdMob } from '@/services/ads';
 
 const HAS_LAUNCHED_KEY = '@cinemax_has_launched';
@@ -27,6 +28,7 @@ const appOpenAdUnitId = getAppOpenAdUnitId();
 
 export default function AdMobAppOpen({ isWakingServer }: { isWakingServer: boolean }) {
   const { user, isLoading } = useAuth();
+  const { hasResolvedConsent } = usePrivacyConsent();
   const segments = useSegments();
   const isPlayerScreen = segments.includes('player');
   const isPremium =
@@ -65,6 +67,7 @@ export default function AdMobAppOpen({ isWakingServer }: { isWakingServer: boole
   useEffect(() => {
     if (
       isLoading ||
+      !hasResolvedConsent ||
       isPremium ||
       isPlayerScreen ||
       !hasCheckedLaunch ||
@@ -82,11 +85,12 @@ export default function AdMobAppOpen({ isWakingServer }: { isWakingServer: boole
     return () => {
       active = false;
     };
-  }, [hasCheckedLaunch, hasLaunchedBefore, isLoading, isPlayerScreen, isPremium]);
+  }, [hasCheckedLaunch, hasLaunchedBefore, hasResolvedConsent, isLoading, isPlayerScreen, isPremium]);
 
   const shouldManageAds =
     hasCheckedLaunch &&
     hasLaunchedBefore &&
+    hasResolvedConsent &&
     adsInitialized &&
     !isLoading &&
     !isPremium &&
@@ -101,6 +105,7 @@ export default function AdMobAppOpen({ isWakingServer }: { isWakingServer: boole
       coldStartHandled.current ||
       isWakingServer ||
       isLoading ||
+      !hasResolvedConsent ||
       !hasCheckedLaunch ||
       !segments.length
     ) {
@@ -124,6 +129,7 @@ export default function AdMobAppOpen({ isWakingServer }: { isWakingServer: boole
     adsInitialized,
     hasCheckedLaunch,
     hasLaunchedBefore,
+    hasResolvedConsent,
     isLoading,
     isPlayerScreen,
     isPremium,

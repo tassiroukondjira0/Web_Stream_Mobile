@@ -6,6 +6,46 @@ import * as SecureStore from 'expo-secure-store';
  * et doit être supprimé après utilisation.
  */
 const TEMP_PASSWORD_KEY = 'cinemax_temp_password';
+const PASSWORD_RESET_SESSION_KEY = 'cinemax_password_reset_session';
+
+export interface PasswordResetSession {
+  email: string;
+  code: string;
+}
+
+export async function savePasswordResetSession(email: string, code: string): Promise<void> {
+  await SecureStore.setItemAsync(PASSWORD_RESET_SESSION_KEY, JSON.stringify({ email, code }));
+}
+
+export async function getPasswordResetSession(): Promise<PasswordResetSession | null> {
+  try {
+    const raw = await SecureStore.getItemAsync(PASSWORD_RESET_SESSION_KEY);
+    if (!raw) return null;
+    const parsed: unknown = JSON.parse(raw);
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      !('email' in parsed) ||
+      typeof parsed.email !== 'string' ||
+      !('code' in parsed) ||
+      typeof parsed.code !== 'string' ||
+      !/^\d{6}$/.test(parsed.code)
+    ) {
+      return null;
+    }
+    return { email: parsed.email, code: parsed.code };
+  } catch {
+    return null;
+  }
+}
+
+export async function clearPasswordResetSession(): Promise<void> {
+  try {
+    await SecureStore.deleteItemAsync(PASSWORD_RESET_SESSION_KEY);
+  } catch {
+    // Ignorer si la session n'existe pas.
+  }
+}
 
 /**
  * Stocke le mot de passe temporairement dans SecureStore pour éviter

@@ -14,9 +14,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
   ArrowLeft,
-  BarChart3,
+  CheckCircle2,
+  ChevronRight,
+  Crown,
   Database,
-  Eye,
+  Download,
+  Film,
+  Library,
   Mail,
   MessageSquare,
   Send,
@@ -24,32 +28,27 @@ import {
   ShieldCheck,
   Star,
   Users,
-  Zap,
 } from 'lucide-react-native';
+import { Image } from 'expo-image';
 import { Api } from '@/services/api';
-import { AdminStatsResponse } from '@/types/media';
+import { useAuth } from '@/context/AuthContext';
+import { type AdminMediaItem, type AdminStatsResponse } from '@/types/media';
 import { colors } from '@/theme/theme';
-
-const statCards = [
-  { key: 'totalUsers' as const, label: 'Utilisateurs', icon: Users, color: colors.primary },
-  { key: 'premiumUsers' as const, label: 'Premium', icon: Zap, color: colors.warning },
-  { key: 'standardUsers' as const, label: 'Standard', icon: Users, color: colors.success },
-  { key: 'totalViews' as const, label: 'Vues totales', icon: Eye, color: '#3b82f6' },
-  { key: 'monthViews' as const, label: 'Vues ce mois', icon: BarChart3, color: '#06b6d4' },
-  { key: 'partnerPublished' as const, label: 'Partenaires publiés', icon: Database, color: '#a855f7' },
-];
 
 export default function AdminDashboardScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { user } = useAuth();
   const [stats, setStats] = useState<AdminStatsResponse | null>(null);
+  const [medias, setMedias] = useState<AdminMediaItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
 
   const loadStats = useCallback(async () => {
     try {
-      const data = await Api.getAdminStats();
+      const [data, catalog] = await Promise.all([Api.getAdminStats(), Api.getAdminMedias()]);
       setStats(data);
+      setMedias(catalog);
     } catch (e: any) {
       Alert.alert('Erreur', e?.message || 'Impossible de charger les statistiques.');
     } finally {
@@ -74,6 +73,14 @@ export default function AdminDashboardScreen() {
   const maxViews = stats
     ? Math.max(...stats.viewsByMonth.map((v) => v.views), 1)
     : 1;
+  const catalogStats = {
+    total: medias.length,
+    published: medias.filter((media) => media.isPublished).length,
+    free: medias.filter((media) => media.accessLevel === 'FREE').length,
+    premium: medias.filter((media) => media.accessLevel === 'PREMIUM').length,
+  };
+  const firstName = user?.name?.trim().split(/\s+/)[0] || 'Administrateur';
+  const adminRole = user?.role === 'SUPER_ADMIN' ? 'Super administrateur' : 'Administrateur';
 
   const adminMenuItems = [
     { label: 'Utilisateurs', desc: 'Gérer les rôles', icon: Users, color: colors.primary, route: '/admin/users' as const },
@@ -95,7 +102,7 @@ export default function AdminDashboardScreen() {
           </TouchableOpacity>
           <View style={styles.headerTitleWrap}>
             <ShieldCheck color={colors.warning} size={18} />
-            <Text style={styles.headerTitle}>Super Admin</Text>
+            <Text style={styles.headerTitle}>Administration</Text>
           </View>
           <View style={{ width: 40 }} />
         </View>
@@ -113,23 +120,151 @@ export default function AdminDashboardScreen() {
           </View>
         ) : (
           <>
-            {/* Stat cards */}
+            <View style={styles.welcomeCard}>
+              <View style={styles.welcomeCopy}>
+                <View style={styles.welcomeEyebrow}>
+                  <View style={styles.welcomeDot} />
+                  <Text style={styles.welcomeEyebrowText}>Vue d’ensemble</Text>
+                </View>
+                <Text style={styles.welcomeTitle}>Bonjour, {firstName}.</Text>
+                <Text style={styles.welcomeSubtitle}>
+                  Suivez votre catalogue, votre audience et vos abonnements en un coup d’œil.
+                </Text>
+              </View>
+              <View style={styles.identityCard}>
+                <View style={styles.identityAvatar}>
+                  <Text style={styles.identityInitial}>{user?.name?.trim().charAt(0).toUpperCase() || 'A'}</Text>
+                </View>
+                <View style={styles.identityInfo}>
+                  <Text style={styles.identityName} numberOfLines={1}>{user?.name || 'Administrateur'}</Text>
+                  <Text style={styles.identityRole} numberOfLines={1}>{adminRole}</Text>
+                  {user?.email ? <Text style={styles.identityEmail} numberOfLines={1}>{user.email}</Text> : null}
+                </View>
+              </View>
+            </View>
+
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Statistiques</Text>
+              <Text style={styles.sectionTitle}>Vue du catalogue</Text>
               <View style={styles.statsGrid}>
-                {statCards.map((s) => {
-                  const Icon = s.icon;
-                  const value = stats?.totals[s.key] ?? 0;
+                {[
+                  { label: 'Total catalogue', value: catalogStats.total, detail: `${catalogStats.free} gratuits`, icon: Film, color: colors.primaryLight },
+                  { label: 'Publications', value: catalogStats.published, detail: 'œuvres publiées', icon: CheckCircle2, color: colors.successLight },
+                  { label: 'Partenaires', value: stats?.totals.partnerTotal ?? 0, detail: 'titres partenaires', icon: Users, color: colors.primaryLight },
+                  { label: 'Premium', value: catalogStats.premium, detail: 'accès Premium', icon: Crown, color: colors.warningLight },
+                ].map((item) => {
+                  const Icon = item.icon;
                   return (
-                    <View key={s.key} style={styles.statCard}>
-                      <View style={[styles.statIcon, { backgroundColor: s.color + '20' }]}>
-                        <Icon color={s.color} size={20} />
+                    <View key={item.label} style={styles.statCard}>
+                      <View style={styles.statCardTop}>
+                        <Text style={styles.statLabel}>{item.label}</Text>
+                        <View style={[styles.statIcon, { backgroundColor: `${item.color}20` }]}>
+                          <Icon color={item.color} size={18} />
+                        </View>
                       </View>
-                      <Text style={styles.statValue}>{value.toLocaleString('fr-FR')}</Text>
-                      <Text style={styles.statLabel}>{s.label}</Text>
+                      <Text style={styles.statValue}>{item.value.toLocaleString('fr-FR')}</Text>
+                      <Text style={styles.statDetail}>{item.detail}</Text>
                     </View>
                   );
                 })}
+              </View>
+            </View>
+
+            <View style={styles.dashboardPanels}>
+              <View style={styles.panel}>
+                <View style={styles.panelHeader}>
+                  <View style={styles.panelHeading}>
+                    <Text style={styles.panelTitle}>Statistiques du catalogue</Text>
+                    <Text style={styles.panelSubtitle}>État des œuvres disponibles sur CinéMax</Text>
+                  </View>
+                  <TouchableOpacity
+                    style={styles.panelLink}
+                    onPress={() => router.push('/admin/medias')}
+                    activeOpacity={0.75}
+                    accessibilityRole="link"
+                  >
+                    <Text style={styles.panelLinkText}>Catalogue</Text>
+                    <ChevronRight color={colors.textSecondary} size={15} />
+                  </TouchableOpacity>
+                </View>
+                {[
+                  { label: 'Œuvres publiées', value: catalogStats.published, color: colors.success },
+                  { label: 'Accès gratuit', value: catalogStats.free, color: '#38bdf8' },
+                  { label: 'Accès Premium', value: catalogStats.premium, color: colors.warning },
+                ].map((item) => {
+                  const percentage = catalogStats.total > 0 ? Math.round((item.value / catalogStats.total) * 100) : 0;
+                  return (
+                    <View key={item.label} style={styles.progressRow}>
+                      <View style={styles.progressLabels}>
+                        <Text style={styles.progressLabel}>{item.label}</Text>
+                        <Text style={styles.progressValue}>
+                          {item.value.toLocaleString('fr-FR')} <Text style={styles.progressPercent}>{percentage}%</Text>
+                        </Text>
+                      </View>
+                      <View style={styles.progressTrack}>
+                        <View style={[styles.progressFill, { width: `${percentage}%`, backgroundColor: item.color }]} />
+                      </View>
+                    </View>
+                  );
+                })}
+                <View style={styles.catalogFooter}>
+                  <Text style={styles.catalogPill}>{catalogStats.total.toLocaleString('fr-FR')} œuvres au total</Text>
+                  <Text style={styles.partnerPill}>{(stats?.totals.partnerTotal ?? 0).toLocaleString('fr-FR')} titres partenaires</Text>
+                </View>
+              </View>
+
+              <View style={styles.panel}>
+                <View style={styles.panelHeader}>
+                  <View style={styles.panelHeading}>
+                    <Text style={styles.panelTitle}>Dernières œuvres</Text>
+                    <Text style={styles.panelSubtitle}>Ajouts récents au catalogue</Text>
+                  </View>
+                  <Library color={colors.textSecondary} size={18} />
+                </View>
+                {medias.length === 0 ? (
+                  <Text style={styles.emptyCatalog}>Aucune œuvre dans le catalogue.</Text>
+                ) : medias.slice(0, 4).map((media) => (
+                  <View key={media.id} style={styles.latestRow}>
+                    {media.posterUrl ? (
+                      <Image source={{ uri: media.posterUrl }} style={styles.poster} contentFit="cover" />
+                    ) : (
+                      <View style={[styles.poster, styles.posterPlaceholder]}>
+                        <Film color={colors.textTertiary} size={17} />
+                      </View>
+                    )}
+                    <View style={styles.latestInfo}>
+                      <Text style={styles.latestTitle} numberOfLines={1}>{media.title}</Text>
+                      <Text style={styles.latestMeta}>
+                        {media.type === 'SERIES' ? 'Série' : media.type === 'ANIME' ? 'Animé' : 'Film'}
+                        {media.releaseYear ? ` · ${media.releaseYear}` : ''}
+                      </Text>
+                    </View>
+                    <View style={[styles.statusBadge, media.isPublished ? styles.publishedBadge : styles.draftBadge]}>
+                      <Text style={[styles.statusText, media.isPublished ? styles.publishedText : styles.draftText]}>
+                        {media.isPublished ? 'Publié' : 'Brouillon'}
+                      </Text>
+                    </View>
+                  </View>
+                ))}
+                <View style={styles.quickActions}>
+                  <TouchableOpacity
+                    style={styles.quickActionPrimary}
+                    onPress={() => router.push('/admin/medias')}
+                    activeOpacity={0.8}
+                    accessibilityRole="link"
+                  >
+                    <Database color={colors.primaryForeground} size={15} />
+                    <Text style={styles.quickActionPrimaryText}>Gérer le catalogue</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    style={styles.quickActionSecondary}
+                    onPress={() => router.push('/admin/sync')}
+                    activeOpacity={0.8}
+                    accessibilityRole="link"
+                  >
+                    <Download color={colors.textPrimary} size={15} />
+                    <Text style={styles.quickActionSecondaryText}>Importer</Text>
+                  </TouchableOpacity>
+                </View>
               </View>
             </View>
 
@@ -277,6 +412,94 @@ const styles = StyleSheet.create({
     marginTop: 20,
     paddingHorizontal: 16,
   },
+  welcomeCard: {
+    marginHorizontal: 16,
+    marginTop: 18,
+    padding: 16,
+    gap: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    backgroundColor: colors.card,
+  },
+  welcomeCopy: {
+    gap: 4,
+  },
+  welcomeEyebrow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: 7,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+  },
+  welcomeDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.successLight,
+  },
+  welcomeEyebrowText: {
+    color: colors.successLight,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  welcomeTitle: {
+    color: colors.textPrimary,
+    fontSize: 23,
+    fontWeight: '800',
+    marginTop: 7,
+  },
+  welcomeSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 13,
+    lineHeight: 19,
+  },
+  identityCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    padding: 11,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    backgroundColor: colors.background,
+  },
+  identityAvatar: {
+    width: 42,
+    height: 42,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 21,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 92, 246, 0.3)',
+    backgroundColor: 'rgba(124, 58, 237, 0.18)',
+  },
+  identityInitial: {
+    color: colors.primaryLight,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  identityInfo: {
+    flex: 1,
+  },
+  identityName: {
+    color: colors.textPrimary,
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  identityRole: {
+    color: colors.textSecondary,
+    fontSize: 11,
+    marginTop: 2,
+  },
+  identityEmail: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    marginTop: 2,
+  },
   sectionTitle: {
     color: colors.textTertiary,
     fontSize: 12,
@@ -295,28 +518,245 @@ const styles = StyleSheet.create({
     minWidth: '47%',
     backgroundColor: colors.card,
     borderRadius: 12,
-    padding: 14,
+    padding: 13,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  statCardTop: {
+    minHeight: 31,
+    flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
   },
   statIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 30,
+    height: 30,
+    borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 8,
+  },
+  statLabel: {
+    flex: 1,
+    color: colors.textSecondary,
+    fontSize: 11,
+    fontWeight: '600',
   },
   statValue: {
     color: colors.textPrimary,
-    fontSize: 22,
+    fontSize: 25,
     fontWeight: '800',
+    marginTop: 8,
   },
-  statLabel: {
+  statDetail: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    marginTop: 2,
+  },
+  dashboardPanels: {
+    gap: 12,
+    marginTop: 20,
+    paddingHorizontal: 16,
+  },
+  panel: {
+    padding: 15,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: 16,
+    backgroundColor: colors.card,
+  },
+  panelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    marginBottom: 18,
+  },
+  panelHeading: {
+    flex: 1,
+  },
+  panelTitle: {
+    color: colors.textPrimary,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  panelSubtitle: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    marginTop: 4,
+  },
+  panelLink: {
+    minHeight: 34,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 8,
+  },
+  panelLinkText: {
+    color: colors.textSecondary,
+    fontSize: 10,
+    fontWeight: '600',
+  },
+  progressRow: {
+    marginBottom: 14,
+  },
+  progressLabels: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  progressLabel: {
     color: colors.textSecondary,
     fontSize: 11,
+  },
+  progressValue: {
+    color: colors.textPrimary,
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  progressPercent: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    fontWeight: '400',
+  },
+  progressTrack: {
+    height: 7,
+    overflow: 'hidden',
+    borderRadius: 5,
+    backgroundColor: colors.accent,
+  },
+  progressFill: {
+    height: '100%',
+    borderRadius: 5,
+  },
+  catalogFooter: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 7,
     marginTop: 2,
+    paddingTop: 13,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  catalogPill: {
+    overflow: 'hidden',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 14,
+    color: colors.textSecondary,
+    backgroundColor: colors.accent,
+    fontSize: 10,
+  },
+  partnerPill: {
+    overflow: 'hidden',
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 14,
+    color: colors.primaryLight,
+    backgroundColor: 'rgba(124, 58, 237, 0.12)',
+    fontSize: 10,
+  },
+  emptyCatalog: {
+    color: colors.textTertiary,
+    fontSize: 12,
+    textAlign: 'center',
+    paddingVertical: 24,
+  },
+  latestRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 8,
+  },
+  poster: {
+    width: 40,
+    height: 56,
+    borderRadius: 7,
+    backgroundColor: colors.muted,
+  },
+  posterPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  latestInfo: {
+    flex: 1,
+  },
+  latestTitle: {
+    color: colors.textPrimary,
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  latestMeta: {
+    color: colors.textTertiary,
+    fontSize: 10,
+    marginTop: 5,
+  },
+  statusBadge: {
+    paddingHorizontal: 7,
+    paddingVertical: 5,
+    borderRadius: 10,
+  },
+  publishedBadge: {
+    backgroundColor: 'rgba(52, 211, 153, 0.12)',
+  },
+  draftBadge: {
+    backgroundColor: colors.accent,
+  },
+  statusText: {
+    fontSize: 9,
+    fontWeight: '600',
+  },
+  publishedText: {
+    color: colors.successLight,
+  },
+  draftText: {
+    color: colors.textTertiary,
+  },
+  quickActions: {
+    flexDirection: 'row',
+    gap: 8,
+    marginTop: 13,
+    paddingTop: 13,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  quickActionPrimary: {
+    minHeight: 42,
+    flex: 1.3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    borderRadius: 9,
+    backgroundColor: colors.primary,
+  },
+  quickActionPrimaryText: {
+    color: colors.primaryForeground,
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  quickActionSecondary: {
+    minHeight: 42,
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: colors.borderLight,
+    borderRadius: 9,
+    backgroundColor: colors.accent,
+  },
+  quickActionSecondaryText: {
+    color: colors.textPrimary,
+    fontSize: 10,
+    fontWeight: '600',
   },
   chartContainer: {
     flexDirection: 'row',

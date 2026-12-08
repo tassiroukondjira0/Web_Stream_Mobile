@@ -8,7 +8,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ArrowLeft, Bell, Trash2 } from 'lucide-react-native';
 import { useNotifications } from '@/context/NotificationContext';
@@ -31,6 +31,7 @@ function formatDate(dateStr: string): string {
 
 export default function NotificationsScreen() {
   const router = useRouter();
+  const { notificationId } = useLocalSearchParams<{ notificationId?: string }>();
   const {
     notifications,
     unreadCount,
@@ -41,6 +42,10 @@ export default function NotificationsScreen() {
     handleClearAll,
   } = useNotifications();
   const [refreshing, setRefreshing] = useState(false);
+  const [expandedNotificationId, setExpandedNotificationId] = useState<string | null | undefined>(undefined);
+  const activeExpandedNotificationId = expandedNotificationId === undefined
+    ? typeof notificationId === 'string' ? notificationId : null
+    : expandedNotificationId;
 
   useEffect(() => {
     // Marquer toutes comme lues quand on ouvre la page
@@ -70,34 +75,48 @@ export default function NotificationsScreen() {
     handleRemoveNotification(id);
   };
 
-  const renderItem = ({ item }: { item: AppNotification }) => (
-    <TouchableOpacity
-      style={[styles.notificationItem, !item.read && styles.unreadItem]}
-      onPress={() => handleMarkAsRead(item.id)}
-      activeOpacity={0.7}>
-      <View style={styles.notifIcon}>
-        <Bell color={item.read ? '#71717a' : '#e50914'} size={20} />
-      </View>
-      <View style={styles.notifContent}>
-        <Text style={[styles.notifTitle, item.read && styles.readTitle]}>
-          {item.title}
-        </Text>
-        <Text style={[styles.notifBody, item.read && styles.readBody]} numberOfLines={3}>
-          {item.body}
-        </Text>
-        <Text style={styles.notifDate}>{formatDate(item.date)}</Text>
-      </View>
+  const renderItem = ({ item }: { item: AppNotification }) => {
+    const isExpanded = activeExpandedNotificationId === item.id;
+
+    return (
       <TouchableOpacity
-        style={styles.deleteBtn}
-        onPress={(e) => {
-          e.stopPropagation();
-          handleRemove(item.id);
+        style={[styles.notificationItem, !item.read && styles.unreadItem]}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: isExpanded }}
+        onPress={() => {
+          setExpandedNotificationId(isExpanded ? null : item.id);
+          if (!item.read) void handleMarkAsRead(item.id);
         }}
         activeOpacity={0.7}>
-        <Trash2 color="#71717a" size={16} />
+        <View style={styles.notifIcon}>
+          <Bell color={item.read ? '#71717a' : '#e50914'} size={20} />
+        </View>
+        <View style={styles.notifContent}>
+          <Text style={[styles.notifTitle, item.read && styles.readTitle]}>
+            {item.title}
+          </Text>
+          <Text
+            style={[styles.notifBody, item.read && styles.readBody]}
+            numberOfLines={isExpanded ? undefined : 3}>
+            {item.body}
+          </Text>
+          <Text style={styles.expandMessage}>
+            {isExpanded ? 'Réduire' : 'Lire le message complet'}
+          </Text>
+          <Text style={styles.notifDate}>{formatDate(item.date)}</Text>
+        </View>
+        <TouchableOpacity
+          style={styles.deleteBtn}
+          onPress={(e) => {
+            e.stopPropagation();
+            handleRemove(item.id);
+          }}
+          activeOpacity={0.7}>
+          <Trash2 color="#71717a" size={16} />
+        </TouchableOpacity>
       </TouchableOpacity>
-    </TouchableOpacity>
-  );
+    );
+  };
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -218,6 +237,12 @@ const styles = StyleSheet.create({
   notifDate: {
     color: '#52525b',
     fontSize: 12,
+  },
+  expandMessage: {
+    color: '#a78bfa',
+    fontSize: 12,
+    fontWeight: '600',
+    marginTop: 6,
   },
   deleteBtn: {
     padding: 4,

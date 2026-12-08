@@ -8,8 +8,10 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '@/context/AuthContext';
 import { NotificationProvider } from '@/context/NotificationContext';
+import { PrivacyConsentProvider } from '@/context/PrivacyConsentContext';
 import { Api } from '@/services/api';
 import AdMobAppOpen from '@/components/AdMobAppOpen';
+import AppPageViewTracker from '@/components/AppPageViewTracker';
 import StartupLogoAnimation from '@/components/StartupLogoAnimation';
 
 const LAST_BUILD_DATE_KEY = '@cinemax_last_build_date';
@@ -121,70 +123,47 @@ export default function RootLayout() {
         <ThemeProvider value={DarkTheme}>
           <SafeAreaProvider>
             <StatusBar style="light" />
-            <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: '#09090b' },
-              animation: 'slide_from_right',
-            }}>
-            {/* Tabs group — bottom tab navigation */}
-            <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+            <PrivacyConsentProvider canShowPrompt={!isStartupAnimationVisible}>
+              <AppPageViewTracker />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: '#09090b' },
+                  animation: 'slide_from_right',
+                }}
+              >
+                {/* Tabs group — bottom tab navigation */}
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
 
-            {/* Non-tab screens */}
-            <Stack.Screen name="assistant" />
-            <Stack.Screen name="aide" />
-            <Stack.Screen name="contact" />
-            <Stack.Screen name="nouveautes" />
-            <Stack.Screen name="conditions" />
-            <Stack.Screen name="confidentialite" />
-            <Stack.Screen name="mentions-legales" />
-            <Stack.Screen name="explore" />
-            <Stack.Screen name="media/[id]" />
-            <Stack.Screen
-              name="player"
-              options={{
-                presentation: 'fullScreenModal',
-              }}
-            />
-            <Stack.Screen
-              name="login"
-              options={{
-                presentation: 'modal',
-              }}
-            />
-            <Stack.Screen
-              name="notifications"
-              options={{
-                presentation: 'modal',
-              }}
-            />
-            <Stack.Screen
-              name="favorites"
-              options={{
-                presentation: 'modal',
-              }}
-            />
-            <Stack.Screen
-              name="wishlist"
-              options={{
-                presentation: 'modal',
-              }}
-            />
-            <Stack.Screen
-              name="change-password"
-              options={{
-                presentation: 'modal',
-              }}
-            />
-            <Stack.Screen name="download" />
-          </Stack>
-          <AdMobAppOpen isWakingServer={isWakingServer || isStartupAnimationVisible} />
-          {isStartupAnimationVisible && (
-            <StartupLogoAnimation
-              isWakingServer={isWakingServer}
-              onFinished={finishStartupAnimation}
-            />
-          )}
+                {/* Non-tab screens */}
+                <Stack.Screen name="assistant" />
+                <Stack.Screen name="aide" />
+                <Stack.Screen name="contact" />
+                <Stack.Screen name="nouveautes" />
+                <Stack.Screen name="conditions" />
+                <Stack.Screen name="confidentialite" />
+                <Stack.Screen name="mentions-legales" />
+                <Stack.Screen name="explore" />
+                <Stack.Screen name="media/[id]" />
+                <Stack.Screen name="player" options={{ presentation: 'fullScreenModal' }} />
+                <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="forgot-password" />
+                <Stack.Screen name="reset-password" />
+                <Stack.Screen name="new-password" />
+                <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="favorites" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="wishlist" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="change-password" options={{ presentation: 'modal' }} />
+                <Stack.Screen name="download" />
+              </Stack>
+              <AdMobAppOpen isWakingServer={isWakingServer || isStartupAnimationVisible} />
+              {isStartupAnimationVisible && (
+                <StartupLogoAnimation
+                  isWakingServer={isWakingServer}
+                  onFinished={finishStartupAnimation}
+                />
+              )}
+            </PrivacyConsentProvider>
           </SafeAreaProvider>
         </ThemeProvider>
       </NotificationProvider>
